@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 4.0)
+project(lab_game)
+
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+# --- Подключение SFML через FetchContent ---
+include(FetchContent)
+
+FetchContent_Declare(
+        SFML
+        GIT_REPOSITORY https://github.com/SFML/SFML.git
+        GIT_TAG        3.0.1          # Фиксируем версию для воспроизводимости
+        GIT_SHALLOW    ON             # Не качать всю историю git (быстрее)
+        EXCLUDE_FROM_ALL SYSTEM       # Не устанавливать SFML глобально
+)
+
+FetchContent_MakeAvailable(SFML)
+
+add_executable(lab_game src/main.cpp)
+
+target_compile_features(lab_game PRIVATE cxx_std_17)
+
+# Линкуем SFML. Имена таргетов SFML 3 имеют префикс SFML::
+target_link_libraries(lab_game PRIVATE
+        SFML::Graphics
+        SFML::Window
+        SFML::System
+)
