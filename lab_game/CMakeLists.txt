@@ -16,7 +16,17 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(SFML)
 
-add_executable(lab_game src/main.cpp)
+add_executable(lab_game src/main.cpp
+        src/model/interfaces/IUpdatable.h
+        src/model/interfaces/IDamageable.h
+        src/model/entities/Entity.h
+        src/model/entities/Entity.cpp
+        src/model/entities/Character.h
+        src/model/entities/Character.cpp
+        src/model/entities/Player.h
+        src/model/entities/Player.cpp
+        src/model/entities/Mob.h
+        src/model/entities/Mob.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 
