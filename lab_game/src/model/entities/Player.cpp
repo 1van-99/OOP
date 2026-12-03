@@ -1,5 +1,5 @@
 #include "Player.h"
-#include <math.h>
+#include <cmath>
 
 void Player::setMovementVector(float dx, float dy) {
     float len = std::sqrt(dx * dx + dy * dy);

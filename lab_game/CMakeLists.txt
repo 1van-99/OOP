@@ -26,7 +26,15 @@ add_executable(lab_game src/main.cpp
         src/model/entities/Player.h
         src/model/entities/Player.cpp
         src/model/entities/Mob.h
-        src/model/entities/Mob.cpp)
+        src/model/entities/Mob.cpp
+        src/model/entities/Base.h
+        src/model/entities/Base.cpp
+        src/model/Game.h
+        src/model/Game.cpp
+        src/view/View.h
+        src/view/View.cpp
+        src/controller/Controller.h
+        src/controller/Controller.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 
