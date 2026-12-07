@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
 #include "entities/Mob.h"
 
 namespace {
@@ -22,12 +23,15 @@ namespace {
 
     constexpr float MOB_SIZE = 20.0f;
     constexpr float MOB_SPEED = 80.0f;
-    constexpr int MOB_HP = 10;
+    constexpr int MOB_HP = 100;
     constexpr float MOB_ATTACK_RANGE = 0.0f;
-    constexpr int MOB_DAMAGE = 10;
+    constexpr int MOB_DAMAGE = 1;
+
+    constexpr float KNOCKBACK_FORCE = 400.0f;
 
     bool aabbCollides(const Entity *a, const Entity *b) {
-        return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->getY() +
+        return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->
+               getY() +
                b->getHeight() && a->getY() + a->getHeight() >= b->getY();
     }
 
@@ -76,7 +80,7 @@ void Game::update(float deltaTime) {
         float oldY = e->getY();
         e->update(deltaTime);
 
-        auto *mob = dynamic_cast<Mob*>(e.get());
+        auto *mob = dynamic_cast<Mob *>(e.get());
         if (mob != nullptr) {
             resolveMobBaseCollision(mob, oldX, oldY);
         }
@@ -150,6 +154,26 @@ void Game::playerMeleeAttack() {
         float distSq = distanceSquaredBetweenCenters(_player, mob);
         if (distSq <= _player->getAttackRangeSquared()) {
             mob->takeDamage(_player->getDamage());
+
+            float cxP = _player->getX() + _player->getWidth() / 2.0f;
+            float cyP = _player->getY() + _player->getHeight() / 2.0f;
+            float cxM = mob->getX() + mob->getWidth() / 2.0f;
+            float cyM = mob->getY() + mob->getHeight() / 2.0f;
+
+            if (cxP == cxM && cyP == cyM) {
+                mob->applyKnockback(0.0f, 0.0f);
+                continue;
+            }
+
+            float kdx = cxM - cxP;
+            float kdy = cyM - cyP;
+            float kLen = std::sqrt(kdx * kdx + kdy * kdy);
+
+            if (kLen > 0.0f) {
+                float nkx = (kdx / kLen) * KNOCKBACK_FORCE;
+                float nky = (kdy / kLen) * KNOCKBACK_FORCE;
+                mob->applyKnockback(nkx, nky);
+            }
         }
     }
 }

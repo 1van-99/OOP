@@ -14,7 +14,7 @@ class Game {
     Base *_base = nullptr;
 
     float _spawnTimer = 0.0f;
-    float _spawnInterval = 2.0f;
+    float _spawnInterval = 10.0f;
     bool _gameOver = false;
 
 public:

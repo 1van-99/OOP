@@ -5,6 +5,8 @@
 class Mob : public Character {
     float _targetX = 0.0f;
     float _targetY = 0.0f;
+    float _knockbackX = 0.0f;
+    float _knockbackY = 0.0f;
     float _attackCooldown = 0.0f;
     float _attackCooldownMax = 1.0f;
 
@@ -21,6 +23,8 @@ public:
     bool canAttack() const;
 
     void resetAttackCooldown();
+
+    void applyKnockback(float dx, float dy);
 
     void update(float deltaTime) override;
 };

@@ -2,6 +2,11 @@
 
 #include <cmath>
 
+namespace {
+    constexpr float FRICTION = 1200.0f;
+    constexpr float KNOCKBACK_SQ_MINIMUM = 1.0f;
+}
+
 void Mob::setTarget(float x, float y) {
     _targetX = x;
     _targetY = y;
@@ -14,10 +19,47 @@ void Mob::update(float deltaTime) {
     float dy = _targetY - cy;
     float dist = std::sqrt(dx * dx + dy * dy);
 
+    float moveVx = 0.0f;
+    float moveVy = 0.0f;
     if (dist > 0.0f) {
-        float vx = (dx / dist) * getSpeed();
-        float vy = (dy / dist) * getSpeed();
-        moveBy(vx * deltaTime, vy * deltaTime);
+        moveVx = (dx / dist) * getSpeed();
+        moveVy = (dy / dist) * getSpeed();
+    }
+
+    float totalVx = moveVx + _knockbackX;
+    float totalVy = moveVy + _knockbackY;
+    moveBy(totalVx * deltaTime, totalVy * deltaTime);
+
+    float frictionFall = FRICTION * deltaTime;
+
+    if (_knockbackX > 0.0f) {
+        _knockbackX -= frictionFall;
+        if (_knockbackX < 0.0f) {
+            _knockbackX = 0.0f;
+        }
+    } else if (_knockbackX < 0.0f) {
+        _knockbackX += frictionFall;
+        if (_knockbackX > 0.0f) {
+            _knockbackX = 0.0f;
+        }
+    }
+
+    if (_knockbackY > 0.0f) {
+        _knockbackY -= frictionFall;
+        if (_knockbackY < 0.0f) {
+            _knockbackY = 0.0f;
+        }
+    } else if (_knockbackY < 0.0f) {
+        _knockbackY += frictionFall;
+        if (_knockbackY > 0.0f) {
+            _knockbackY = 0.0f;
+        }
+    }
+
+    float kSq = _knockbackX * _knockbackX + _knockbackY * _knockbackY;
+    if (kSq < KNOCKBACK_SQ_MINIMUM) {
+        _knockbackX = 0.0f;
+        _knockbackY = 0.0f;
     }
 
     _attackCooldown -= deltaTime;
@@ -32,4 +74,9 @@ bool Mob::canAttack() const {
 
 void Mob::resetAttackCooldown() {
     _attackCooldown = _attackCooldownMax;
+}
+
+void Mob::applyKnockback(float dx, float dy) {
+    _knockbackX = dx;
+    _knockbackY = dy;
 }
