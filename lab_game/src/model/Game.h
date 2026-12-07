@@ -5,6 +5,7 @@
 #include "entities/Base.h"
 #include "entities/Entity.h"
 #include "entities/Player.h"
+#include "entities/Mob.h"
 
 class Game {
     std::vector<std::unique_ptr<Entity> > _entities;
@@ -25,12 +26,18 @@ public:
 
     const Base *getBase() const;
 
-    bool isGameOver() const;
+    const Player *getPlayer() const;
 
     Player *getPlayerForInput() const;
 
+    void playerMeleeAttack();
+
+    bool isGameOver() const;
+
 private:
     void spawnMob();
+
+    void resolveMobBaseCollision(Mob *mob, float oldX, float oldY);
 
     void handleCollisions();
 

@@ -12,6 +12,32 @@ void Player::setMovementVector(float dx, float dy) {
     }
 }
 
+float Player::getFacingX() const {
+    return _facingX;
+}
+
+float Player::getFacingY() const {
+    return _facingY;
+}
+
+bool Player::canMeleeAttack() const {
+    return _meleeCooldown <= 0.0f;
+}
+
+void Player::resetMeleeCooldown() {
+    _meleeCooldown = _meleeCooldownMax;
+}
+
 void Player::update(float deltaTime) {
+    if (_moveX != 0.0f || _moveY != 0.0f) {
+        _facingX = _moveX;
+        _facingY = _moveY;
+    }
+
     moveBy(_moveX * getSpeed() * deltaTime, _moveY * getSpeed() * deltaTime);
+
+    _meleeCooldown -= deltaTime;
+    if (_meleeCooldown < 0.0f) {
+        _meleeCooldown = 0.0f;
+    }
 }

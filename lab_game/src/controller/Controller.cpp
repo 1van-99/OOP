@@ -1,8 +1,10 @@
 #include "Controller.h"
 #include <SFML/Window/Keyboard.hpp>
 
+#include "SFML/Window/Mouse.hpp"
+
 void Controller::handleInput(Game &game) {
-    Player* player = game.getPlayerForInput();
+    Player *player = game.getPlayerForInput();
     if (player == nullptr) return;
 
     float dx = 0.0f;
@@ -20,4 +22,10 @@ void Controller::handleInput(Game &game) {
         dx += 1;
     }
     player->setMovementVector(dx, dy);
+
+    bool meleeTriggered = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) || sf::Mouse::isButtonPressed(
+                              sf::Mouse::Button::Left);
+    if (meleeTriggered) {
+        game.playerMeleeAttack();
+    }
 }

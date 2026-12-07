@@ -7,13 +7,13 @@ class Character : public Entity, public IDamageable {
     float _speed;
     int _hp;
     int _maxHp;
-    float _attackRange;
+    float _attackRangeSquared;
     int _damage;
 
 public:
     Character(float x, float y, float width, float height, float speed, int hp, float attackRange,
               int damage) : Entity(x, y, width, height), _speed(speed), _hp(hp), _maxHp(hp),
-                            _attackRange(attackRange),
+                            _attackRangeSquared(attackRange * attackRange),
                             _damage(damage) {
     }
 
@@ -29,7 +29,7 @@ public:
 
     float getSpeed() const;
 
-    float getAttackRange() const;
+    float getAttackRangeSquared() const;
 
     int getDamage() const;
 };

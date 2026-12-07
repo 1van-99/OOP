@@ -3,6 +3,7 @@
 #include "../interfaces/IUpdatable.h"
 
 class Entity : public IUpdatable {
+    // Координаты левого верхнего угла прямоугольника
     float _x;
     float _y;
     float _width;
@@ -11,10 +12,6 @@ class Entity : public IUpdatable {
 public:
     Entity(float x, float y, float width, float height) : _x(x), _y(y), _width(width), _height(height) {
     }
-
-    Entity(const Entity& other) = default;
-
-    Entity(Entity&& other) = default;
 
     virtual ~Entity() = default;
 
@@ -27,6 +24,8 @@ public:
     float getWidth() const;
 
     float getHeight() const;
+
+    void setPosition(float newX, float newY);
 
     void moveBy(float dx, float dy);
 };

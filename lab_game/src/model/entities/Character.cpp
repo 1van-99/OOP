@@ -23,8 +23,8 @@ float Character::getSpeed() const {
     return _speed;
 }
 
-float Character::getAttackRange() const {
-    return _attackRange;
+float Character::getAttackRangeSquared() const {
+    return _attackRangeSquared;
 }
 
 int Character::getDamage() const {

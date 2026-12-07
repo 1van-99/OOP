@@ -3,6 +3,11 @@
 #include "Character.h"
 
 class Mob : public Character {
+    float _targetX = 0.0f;
+    float _targetY = 0.0f;
+    float _attackCooldown = 0.0f;
+    float _attackCooldownMax = 1.0f;
+
 public:
     Mob(float x, float y, float width, float height,
         float speed, int hp, float attackRange, int damage) : Character(x, y, width, height, speed, hp, attackRange,
@@ -10,6 +15,12 @@ public:
     }
 
     ~Mob() override = default;
+
+    void setTarget(float x, float y);
+
+    bool canAttack() const;
+
+    void resetAttackCooldown();
 
     void update(float deltaTime) override;
 };

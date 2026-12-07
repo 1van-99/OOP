@@ -3,6 +3,8 @@
 #include <SFML/Graphics.hpp>
 #include <vector>
 #include <memory>
+#include <cstdlib>
+#include <ctime>
 
 #include "controller/Controller.h"
 #include "model/Game.h"
@@ -12,11 +14,12 @@
 #include "view/View.h"
 
 int main() {
-    sf::RenderWindow window(sf::VideoMode({800, 600}), "My game");
+    sf::RenderWindow window(sf::VideoMode({1600, 900}), "My game");
     Game game;
     View view(window);
     Controller controller;
     sf::Clock clock;
+    std::srand(std::time(nullptr));
 
     while (window.isOpen()) {
         float dt = clock.restart().asSeconds();
