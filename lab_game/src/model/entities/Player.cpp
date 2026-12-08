@@ -28,6 +28,14 @@ void Player::resetMeleeCooldown() {
     _meleeCooldown = _meleeCooldownMax;
 }
 
+bool Player::canShoot() const {
+    return _shootCooldown <= 0.0f;
+}
+
+void Player::resetShootCooldown() {
+    _shootCooldown = _shootCooldownMax;
+}
+
 void Player::update(float deltaTime) {
     if (_moveX != 0.0f || _moveY != 0.0f) {
         _facingX = _moveX;
@@ -39,5 +47,10 @@ void Player::update(float deltaTime) {
     _meleeCooldown -= deltaTime;
     if (_meleeCooldown < 0.0f) {
         _meleeCooldown = 0.0f;
+    }
+
+    _shootCooldown -=deltaTime;
+    if (_shootCooldown < 0.0f) {
+        _shootCooldown = 0.0f;
     }
 }

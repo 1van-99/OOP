@@ -2,6 +2,7 @@
 #include "../model/entities/Mob.h"
 #include "../model/entities/Base.h"
 #include "../model/entities/Player.h"
+#include "../model/entities/Projectile.h"
 
 void View::render(const Game &game) {
     _window.clear(sf::Color(30, 30, 50));
@@ -13,7 +14,17 @@ void View::render(const Game &game) {
         rect.setPosition({e->getX(), e->getY()});
         if (dynamic_cast<Player *>(e.get())) rect.setFillColor(sf::Color::Green);
         else if (dynamic_cast<Base *>(e.get())) rect.setFillColor(sf::Color::Blue);
-        else if (dynamic_cast<Mob *>(e.get())) rect.setFillColor(sf::Color::Red);
+        else if (auto *mob = dynamic_cast<Mob *>(e.get())) {
+            float ratio = static_cast<float>(mob->getHp()) / static_cast<float>(mob->getMaxHp());
+            if (ratio > 0.67) {
+                rect.setFillColor(sf::Color(255, 0,0));
+            } else if (ratio > 0.33f) {
+                rect.setFillColor(sf::Color(255, 80, 80));
+            } else {
+                rect.setFillColor(sf::Color(255, 160, 160));
+            }
+        }
+        else if (dynamic_cast<Projectile*>(e.get())) rect.setFillColor(sf::Color::Yellow);
         else rect.setFillColor(sf::Color::White);
         _window.draw(rect);
     }

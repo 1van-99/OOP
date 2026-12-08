@@ -34,7 +34,9 @@ add_executable(lab_game src/main.cpp
         src/view/View.h
         src/view/View.cpp
         src/controller/Controller.h
-        src/controller/Controller.cpp)
+        src/controller/Controller.cpp
+        src/model/entities/Projectile.h
+        src/model/entities/Projectile.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 

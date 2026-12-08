@@ -5,11 +5,25 @@
 namespace {
     constexpr float FRICTION = 1200.0f;
     constexpr float KNOCKBACK_SQ_MINIMUM = 1.0f;
+    constexpr float SLOW_MIN_RATIO = 0.2f;
 }
 
 void Mob::setTarget(float x, float y) {
     _targetX = x;
     _targetY = y;
+}
+
+float Mob::getEffectiveSpeed() const {
+    int maxHp = getMaxHp();
+    if (maxHp <= 0) return getSpeed();
+
+    float factor = static_cast<float>(getHp()) / static_cast<float>(maxHp);
+
+    if (factor < SLOW_MIN_RATIO) {
+        factor = SLOW_MIN_RATIO;
+    }
+
+    return getSpeed() * factor;
 }
 
 void Mob::update(float deltaTime) {
@@ -22,8 +36,9 @@ void Mob::update(float deltaTime) {
     float moveVx = 0.0f;
     float moveVy = 0.0f;
     if (dist > 0.0f) {
-        moveVx = (dx / dist) * getSpeed();
-        moveVy = (dy / dist) * getSpeed();
+        float effSpeed = getEffectiveSpeed();
+        moveVx = (dx / dist) * effSpeed;
+        moveVy = (dy / dist) * effSpeed;
     }
 
     float totalVx = moveVx + _knockbackX;

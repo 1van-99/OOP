@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cmath>
-#include "entities/Mob.h"
+#include <limits>
 
 namespace {
     constexpr float WINDOW_WIDTH = 1600.0f;
@@ -23,11 +23,19 @@ namespace {
 
     constexpr float MOB_SIZE = 20.0f;
     constexpr float MOB_SPEED = 80.0f;
-    constexpr int MOB_HP = 100;
+    constexpr int MOB_HP = 30;
     constexpr float MOB_ATTACK_RANGE = 0.0f;
     constexpr int MOB_DAMAGE = 1;
 
     constexpr float KNOCKBACK_FORCE = 400.0f;
+
+    constexpr float PROJECTILE_SIZE_W = 6.0f;
+    constexpr float PROJECTILE_SIZE_H = 4.0f;
+    constexpr float PROJECTILE_SPEED = 600.0f;
+    constexpr float PROJECTILE_LIFETIME = 3.0f;
+    constexpr int PROJECTILE_DAMAGE = 5;
+    constexpr float SHOOT_RANGE = 900.0f;
+    constexpr float SHOOT_RANGE_SQ = SHOOT_RANGE * SHOOT_RANGE;
 
     bool aabbCollides(const Entity *a, const Entity *b) {
         return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->
@@ -86,7 +94,9 @@ void Game::update(float deltaTime) {
         }
     }
 
-    handleCollisions();
+    handleMobBaseCollisions();
+
+    handleProjectileCollisions();
 
     removeDeadEntities();
 
@@ -178,6 +188,83 @@ void Game::playerMeleeAttack() {
     }
 }
 
+Mob *Game::findMostDangerousMob() const {
+    if (_player == nullptr) return nullptr;
+
+    Mob *best = nullptr;
+    float bestDistToBaseSq = std::numeric_limits<float>::max();
+
+    for (auto &e: _entities) {
+        auto *mob = dynamic_cast<Mob *>(e.get());
+        if (mob == nullptr) continue;
+        if (!mob->isAlive()) continue;
+
+        float distToPlayerSq = distanceSquaredBetweenCenters(_player, mob);
+        if (distToPlayerSq > SHOOT_RANGE_SQ) continue;
+
+        float distToBaseSq = distanceSquaredBetweenCenters(_base, mob);
+        if (distToBaseSq < bestDistToBaseSq) {
+            bestDistToBaseSq = distToBaseSq;
+            best = mob;
+        }
+    }
+    return best;
+}
+
+void Game::playerShootAttack() {
+    if (_player == nullptr) return;
+    if (!_player->isAlive() || !_player->canShoot()) return;
+
+    Mob *target = findMostDangerousMob();
+    if (target == nullptr) return;
+
+    _player->resetShootCooldown();
+
+    float cxP = _player->getX() + _player->getWidth() / 2.0f;
+    float cyP = _player->getY() + _player->getHeight() / 2.0f;
+    float cxM = target->getX() + target->getWidth() / 2.0f;
+    float cyM = target->getY() + target->getHeight() / 2.0f;
+
+    float dx = cxM - cxP;
+    float dy = cyM - cyP;
+    float dist = std::sqrt(dx * dx + dy * dy);
+
+    if (dist == 0.0f) {
+        target->takeDamage(PROJECTILE_DAMAGE); //Если игрок и моб в одной точке, просто наносим урон
+        return;
+    }
+
+    float vx = (dx / dist) * PROJECTILE_SPEED;
+    float vy = (dy / dist) * PROJECTILE_SPEED;
+
+    float projX = cxP - PROJECTILE_SIZE_W / 2.0f;
+    float projY = cyP - PROJECTILE_SIZE_H / 2.0f;
+
+    auto projectile = std::make_unique<Projectile>(projX, projY, PROJECTILE_SIZE_W, PROJECTILE_SIZE_H, vx, vy,
+                                                   PROJECTILE_DAMAGE, PROJECTILE_LIFETIME);
+    _entities.push_back(std::move(projectile));
+}
+
+void Game::handleProjectileCollisions() {
+    for (auto& e : _entities) {
+        auto *projectile = dynamic_cast<Projectile*>(e.get());
+        if (projectile == nullptr) continue;
+        if (!projectile->isAlive()) continue;
+
+        for (auto& other : _entities) {
+            auto *mob = dynamic_cast<Mob*>(other.get());
+            if (mob == nullptr) continue;
+            if (!mob->isAlive()) continue;
+
+            if (aabbCollides(projectile, mob)) {
+                mob->takeDamage(projectile->getDamage());
+                projectile->destroy();
+                break;
+            }
+        }
+    }
+}
+
 void Game::resolveMobBaseCollision(Mob *mob, float oldX, float oldY) {
     if (!aabbPenetrates(mob, _base)) {
         return;
@@ -211,7 +298,7 @@ void Game::resolveMobBaseCollision(Mob *mob, float oldX, float oldY) {
     }
 }
 
-void Game::handleCollisions() {
+void Game::handleMobBaseCollisions() {
     for (auto &e: _entities) {
         auto *mob = dynamic_cast<Mob *>(e.get());
         if (mob == nullptr) continue;

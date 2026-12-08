@@ -20,6 +20,8 @@ public:
 
     void setTarget(float x, float y);
 
+    float getEffectiveSpeed() const;
+
     bool canAttack() const;
 
     void resetAttackCooldown();

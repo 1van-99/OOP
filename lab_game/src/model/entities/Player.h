@@ -9,6 +9,8 @@ class Player : public Character {
     float _facingY = 0.0f;
     float _meleeCooldown = 0.0f;
     float _meleeCooldownMax = 0.5f;
+    float _shootCooldown = 0.0f;
+    float _shootCooldownMax = 0.7f;
 
 public:
     Player(float x, float y, float width, float height, float speed, int hp, float attackRange,
@@ -26,6 +28,10 @@ public:
     bool canMeleeAttack() const;
 
     void resetMeleeCooldown();
+
+    bool canShoot() const;
+
+    void resetShootCooldown();
 
     void update(float deltaTime) override;
 };

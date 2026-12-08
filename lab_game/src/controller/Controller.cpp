@@ -28,4 +28,10 @@ void Controller::handleInput(Game &game) {
     if (meleeTriggered) {
         game.playerMeleeAttack();
     }
+
+    bool shootTriggered = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::F) || sf::Mouse::isButtonPressed(
+                              sf::Mouse::Button::Right);
+    if (shootTriggered) {
+        game.playerShootAttack();
+    }
 }

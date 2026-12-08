@@ -6,6 +6,7 @@
 #include "entities/Entity.h"
 #include "entities/Player.h"
 #include "entities/Mob.h"
+#include "entities/Projectile.h"
 
 class Game {
     std::vector<std::unique_ptr<Entity> > _entities;
@@ -14,7 +15,7 @@ class Game {
     Base *_base = nullptr;
 
     float _spawnTimer = 0.0f;
-    float _spawnInterval = 10.0f;
+    float _spawnInterval = 3.0f;
     bool _gameOver = false;
 
 public:
@@ -32,6 +33,8 @@ public:
 
     void playerMeleeAttack();
 
+    void playerShootAttack();
+
     bool isGameOver() const;
 
 private:
@@ -39,7 +42,11 @@ private:
 
     void resolveMobBaseCollision(Mob *mob, float oldX, float oldY);
 
-    void handleCollisions();
+    Mob *findMostDangerousMob() const;
+
+    void handleProjectileCollisions();
+
+    void handleMobBaseCollisions();
 
     void removeDeadEntities();
 };
