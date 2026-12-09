@@ -6,6 +6,7 @@
 
 class View {
     sf::RenderWindow &_window;
+    sf::View _camera;
     sf::Font _font;
     bool _fontLoaded = false;
 

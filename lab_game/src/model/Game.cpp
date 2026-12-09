@@ -6,14 +6,17 @@
 #include <limits>
 
 namespace {
-    constexpr float WINDOW_WIDTH = 1600.0f;
-    constexpr float WINDOW_HEIGHT = 900.0f;
-    constexpr float SPAWN_MARGIN = 50.0f; //насколько за краем окна спавнить моба
+    constexpr float MAP_WIDTH = 3000.0f;
+    constexpr float MAP_HEIGHT = 3000.0f;
+    constexpr float SPAWN_RADIUS = 1000.0f;
+    constexpr float SPAWN_RADIUS_SQ = SPAWN_RADIUS * SPAWN_RADIUS;
+    constexpr int SPAWN_MAX_ATTEMPTS = 10;
+    constexpr float BASE_SAFE_RADIUS = 300.0f;
 
     constexpr float BASE_SIZE = 100.0f;
     constexpr int BASE_HP = 2000;
-    constexpr float BASE_X = 750.0f;
-    constexpr float BASE_Y = 400.0f;
+    constexpr float BASE_X = 1450.0f;
+    constexpr float BASE_Y = 1450.0f;
 
     constexpr float PLAYER_SIZE = 20.0f;
     constexpr float PLAYER_SPEED = 200.0f;
@@ -47,6 +50,12 @@ namespace {
     bool aabbPenetrates(const Entity *a, const Entity *b) {
         return a->getX() < b->getX() + b->getWidth() && a->getX() + a->getWidth() > b->getX() && a->getY() < b->getY() +
                b->getHeight() && a->getY() + a->getHeight() > b->getY();
+    }
+
+    bool rectNearEntity(float x, float y, float w, float h, const Entity *e, float minDist) {
+        float dx = std::max({e->getX() - (x + w), x - (e->getX() + e->getWidth()), 0.0f});
+        float dy = std::max({e->getY() - (y + h), y - (e->getY() + e->getHeight()), 0.0f});
+        return (dx * dx + dy * dy) < (minDist * minDist);
     }
 
     float distanceSquaredBetweenCenters(const Entity *a, const Entity *b) {
@@ -95,6 +104,8 @@ void Game::update(float deltaTime) {
         }
     }
 
+    clampPlayerToMap();
+
     handleProjectileCollisions();
 
     handleMobAttack();
@@ -124,6 +135,14 @@ int Game::getKillCount() const {
     return _killCount;
 }
 
+float Game::getMapHeight() const {
+    return MAP_HEIGHT;
+}
+
+float Game::getMapWidth() const {
+    return MAP_WIDTH;
+}
+
 Player *Game::getPlayerForInput() const {
     return _player;
 }
@@ -133,28 +152,69 @@ bool Game::isGameOver() const {
 }
 
 void Game::spawnMob() {
-    int side = std::rand() % 4;
+    float playerCx = _player->getX() + _player->getWidth() / 2.0f;
+    float playerCy = _player->getY() + _player->getHeight() / 2.0f;
+
+    int mapW = static_cast<int>(MAP_WIDTH - MOB_SIZE);
+    int mapH = static_cast<int>(MAP_HEIGHT - MOB_SIZE);
+
     float spawnX = 0.0f;
     float spawnY = 0.0f;
+    bool success = false;
 
-    if (side == 0) {
-        spawnX = std::rand() % static_cast<int>(WINDOW_WIDTH);
-        spawnY = -SPAWN_MARGIN;
-    } else if (side == 1) {
-        spawnX = WINDOW_WIDTH + SPAWN_MARGIN;
-        spawnY = std::rand() % static_cast<int>(WINDOW_HEIGHT);
-    } else if (side == 2) {
-        spawnX = std::rand() % static_cast<int>(WINDOW_WIDTH);
-        spawnY = WINDOW_HEIGHT + SPAWN_MARGIN;
-    } else {
-        spawnX = -SPAWN_MARGIN;
-        spawnY = std::rand() % static_cast<int>(WINDOW_HEIGHT);
+    // --- Попытка 1: случайная точка внутри карты ---
+    for (int i = 0; i < SPAWN_MAX_ATTEMPTS && !success; ++i) {
+        auto candidateX = static_cast<float>(std::rand() % mapW);
+        auto candidateY = static_cast<float>(std::rand() % mapH);
+
+        // Проверка 1: далеко от игрока
+        float dx = (candidateX + MOB_SIZE / 2.0f) - playerCx;
+        float dy = (candidateY + MOB_SIZE / 2.0f) - playerCy;
+        if (dx * dx + dy * dy < SPAWN_RADIUS_SQ) continue;
+
+        // Проверка 2: не близко к базе (включая «внутри базы»)
+        if (rectNearEntity(candidateX, candidateY, MOB_SIZE, MOB_SIZE, _base, BASE_SAFE_RADIUS)) continue;
+
+        spawnX = candidateX;
+        spawnY = candidateY;
+        success = true;
     }
 
-    auto mob = std::make_unique<Mob>(spawnX, spawnY, MOB_SIZE, MOB_SIZE, MOB_SPEED, MOB_HP, MOB_ATTACK_RANGE,
-                                     MOB_DAMAGE);
-    mob->setTarget(BASE_X + BASE_SIZE / 2.0f, BASE_Y + BASE_SIZE / 2.0f);
+    // --- Попытка 2: противоположная сторона карты ---
+    if (!success) {
+        float centerX = MAP_WIDTH / 2.0f;
+        float centerY = MAP_HEIGHT / 2.0f;
+        bool spawnRight = (playerCx < centerX);
+        bool spawnBottom = (playerCy < centerY);
 
+        int halfSpan = static_cast<int>(MAP_WIDTH / 2.0f);
+        int quarterOffset = static_cast<int>(MAP_WIDTH / 4.0f);
+        auto midX = static_cast<float>((std::rand() % halfSpan) + quarterOffset);
+
+        halfSpan = static_cast<int>(MAP_HEIGHT / 2.0f);
+        quarterOffset = static_cast<int>(MAP_HEIGHT / 4.0f);
+        auto midY = static_cast<float>((std::rand() % halfSpan) + quarterOffset);
+
+        if (std::rand() % 2 == 0) {
+            if (playerCx < centerX) {
+                spawnX = MAP_WIDTH - MOB_SIZE;
+            } else {
+                spawnX = 0.0f;
+            }
+            spawnY = midY;
+        } else {
+            spawnX = midX;
+            if (playerCy < centerY) {
+                spawnY = MAP_HEIGHT - MOB_SIZE;
+            } else {
+                spawnY = 0.0f;
+            }
+        }
+    }
+
+    auto mob = std::make_unique<Mob>(spawnX, spawnY, MOB_SIZE, MOB_SIZE,
+                                     MOB_SPEED, MOB_HP, MOB_ATTACK_RANGE, MOB_DAMAGE);
+    mob->setTarget(BASE_X + BASE_SIZE / 2.0f, BASE_Y + BASE_SIZE / 2.0f);
     _entities.push_back(std::move(mob));
 }
 
@@ -305,6 +365,29 @@ void Game::resolveMobBaseCollision(Mob *mob, float oldX, float oldY) {
     }
 }
 
+void Game::clampPlayerToMap() {
+    if (_player == nullptr) return;
+
+    float px = _player->getX();
+    float py = _player->getY();
+    float maxX = MAP_WIDTH - _player->getWidth();
+    float maxY = MAP_HEIGHT - _player->getHeight();
+
+    if (px < 0.0f) {
+        px = 0.0f;
+    }
+    if (px > maxX) {
+        px = maxX;
+    }
+    if (py < 0.0f) {
+        py = 0.0f;
+    }
+    if (py > maxY) {
+        py = maxY;
+    }
+    _player->setPosition(px, py);
+}
+
 void Game::handleMobAttack() {
     for (auto &e: _entities) {
         auto *mob = dynamic_cast<Mob *>(e.get());
@@ -343,9 +426,8 @@ void Game::handlePlayerDeathAndRespawn(float deltaTime) {
 }
 
 void Game::removeDeadEntities() {
-    //TODO: считать мобов, которые умирают именно от руки игрока. (Пока все умирают таким образом).
-    for (auto& e : _entities) {
-        auto *mob = dynamic_cast<Mob*>(e.get());
+    for (auto &e: _entities) {
+        auto *mob = dynamic_cast<Mob *>(e.get());
         if (mob != nullptr && !mob->isAlive()) {
             ++_killCount;
         }

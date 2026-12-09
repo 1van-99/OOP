@@ -33,6 +33,10 @@ public:
 
     int getKillCount() const;
 
+    float getMapWidth() const;
+
+    float getMapHeight() const;
+
     Player *getPlayerForInput() const;
 
     void playerMeleeAttack();
@@ -45,6 +49,8 @@ private:
     void spawnMob();
 
     void resolveMobBaseCollision(Mob *mob, float oldX, float oldY);
+
+    void clampPlayerToMap();
 
     Mob *findMostDangerousMob() const;
 

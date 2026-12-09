@@ -3,10 +3,14 @@
 #include "../model/entities/Base.h"
 #include "../model/entities/Player.h"
 #include "../model/entities/Projectile.h"
+#include <algorithm>
 #include <iostream>
 #include <string>
 
 View::View(sf::RenderWindow &window) : _window(window) {
+    sf::Vector2u windowSize = _window.getSize();
+    _camera.setSize({static_cast<float>(windowSize.x), static_cast<float>(windowSize.y)});
+
     std::string path = std::string(ASSETS_DIR) + "/font.ttf";
     _fontLoaded = _font.openFromFile(path);
     if (!_fontLoaded) {
@@ -25,6 +29,45 @@ void View::drawText(const std::string &str, float x, float y, unsigned int size)
 
 void View::render(const Game &game) {
     _window.clear(sf::Color(30, 30, 50));
+
+    const Player *player = game.getPlayer();
+    const Base *base = game.getBase();
+
+    float targetCx = 0.0f;
+    float targetCy = 0.0f;
+
+    if (player != nullptr && player->isAlive()) {
+        targetCx = player->getX() + player->getWidth() / 2.0f;
+        targetCy = player->getY() + player->getHeight() / 2.0f;
+    } else if (base != nullptr) {
+        targetCx = base->getX() + base->getWidth() / 2.0f;
+        targetCy = base->getY() + base->getHeight() / 2.0f;
+    } else {
+        targetCx = game.getMapWidth() / 2.0f;
+        targetCy = game.getMapHeight() / 2.0f;
+    }
+
+    sf::Vector2f camSize = _camera.getSize();
+    float camHalfW = camSize.x / 2.0f;
+    float camHalfH = camSize.y / 2.0f;
+
+    float camX;
+    if (game.getMapWidth() < camSize.x) {
+        camX = game.getMapWidth() / 2.0f;
+    } else {
+        camX = std::clamp(targetCx, camHalfW, game.getMapWidth() - camHalfW);
+    }
+
+    float camY;
+    if (game.getMapHeight() < camSize.y) {
+        camY = game.getMapHeight() / 2.0f;
+    } else {
+        camY = std::clamp(targetCy, camHalfH, game.getMapHeight() - camHalfH);
+    }
+
+    _camera.setCenter({camX, camY});
+    _window.setView(_camera);
+
 
     auto &currentEntities = game.getEntities();
     for (const auto &e: currentEntities) {
@@ -54,7 +97,6 @@ void View::render(const Game &game) {
         _window.draw(rect);
     }
 
-    const Player *player = game.getPlayer();
     if (player != nullptr && player->isAlive()) {
         const float dotRadius = 3.0f;
         float offset = player->getWidth() / 4.0f;
@@ -69,8 +111,9 @@ void View::render(const Game &game) {
         _window.draw(dot);
     }
 
-    const Base *base = game.getBase();
-    if (base != nullptr && base->getMaxHp() > 0) {
+    _window.setView(_window.getDefaultView());
+
+    if (base != nullptr) {
         float ratio = base->getHpRatio();
 
         sf::RectangleShape hpBackground({200, 20});
@@ -87,7 +130,7 @@ void View::render(const Game &game) {
         drawText(baseTaxe, 220, 10, 16);
     }
 
-    if (player != nullptr && player->getMaxHp() > 0) {
+    if (player != nullptr) {
         float ratio = player->getHpRatio();
 
         sf::RectangleShape bg({200, 20});
