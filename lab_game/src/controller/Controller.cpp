@@ -7,6 +7,11 @@ void Controller::handleInput(Game &game) {
     Player *player = game.getPlayerForInput();
     if (player == nullptr) return;
 
+    if (!player->isAlive()) {
+        player->setMovementVector(0.0f, 0.0f);
+        return;
+    }
+
     float dx = 0.0f;
     float dy = 0.0f;
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)) {

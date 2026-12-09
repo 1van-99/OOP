@@ -11,7 +11,7 @@ namespace {
     constexpr float SPAWN_MARGIN = 50.0f; //насколько за краем окна спавнить моба
 
     constexpr float BASE_SIZE = 100.0f;
-    constexpr int BASE_HP = 1000;
+    constexpr int BASE_HP = 2000;
     constexpr float BASE_X = 750.0f;
     constexpr float BASE_Y = 400.0f;
 
@@ -20,12 +20,13 @@ namespace {
     constexpr float PLAYER_ATTACK_RANGE = 70.0f;
     constexpr int PLAYER_DAMAGE = 10;
     constexpr int PLAYER_HP = 100;
+    constexpr float PLAYER_RESPAWN_TIME = 3.0f;
 
     constexpr float MOB_SIZE = 20.0f;
     constexpr float MOB_SPEED = 80.0f;
     constexpr int MOB_HP = 30;
     constexpr float MOB_ATTACK_RANGE = 0.0f;
-    constexpr int MOB_DAMAGE = 1;
+    constexpr int MOB_DAMAGE = 10;
 
     constexpr float KNOCKBACK_FORCE = 400.0f;
 
@@ -77,10 +78,10 @@ void Game::update(float deltaTime) {
         return;
     }
 
-    _spawnTimer += deltaTime;
-    if (_spawnTimer >= _spawnInterval) {
+    _mobSpawnTimer += deltaTime;
+    if (_mobSpawnTimer >= _mobSpawnInterval) {
         spawnMob();
-        _spawnTimer = 0.0f;
+        _mobSpawnTimer = 0.0f;
     }
 
     for (auto &e: _entities) {
@@ -94,9 +95,11 @@ void Game::update(float deltaTime) {
         }
     }
 
-    handleMobBaseCollisions();
-
     handleProjectileCollisions();
+
+    handleMobAttack();
+
+    handlePlayerDeathAndRespawn(deltaTime);
 
     removeDeadEntities();
 
@@ -115,6 +118,10 @@ const Base *Game::getBase() const {
 
 const Player *Game::getPlayer() const {
     return _player;
+}
+
+int Game::getKillCount() const {
+    return _killCount;
 }
 
 Player *Game::getPlayerForInput() const {
@@ -246,13 +253,13 @@ void Game::playerShootAttack() {
 }
 
 void Game::handleProjectileCollisions() {
-    for (auto& e : _entities) {
-        auto *projectile = dynamic_cast<Projectile*>(e.get());
+    for (auto &e: _entities) {
+        auto *projectile = dynamic_cast<Projectile *>(e.get());
         if (projectile == nullptr) continue;
         if (!projectile->isAlive()) continue;
 
-        for (auto& other : _entities) {
-            auto *mob = dynamic_cast<Mob*>(other.get());
+        for (auto &other: _entities) {
+            auto *mob = dynamic_cast<Mob *>(other.get());
             if (mob == nullptr) continue;
             if (!mob->isAlive()) continue;
 
@@ -298,20 +305,52 @@ void Game::resolveMobBaseCollision(Mob *mob, float oldX, float oldY) {
     }
 }
 
-void Game::handleMobBaseCollisions() {
+void Game::handleMobAttack() {
     for (auto &e: _entities) {
         auto *mob = dynamic_cast<Mob *>(e.get());
         if (mob == nullptr) continue;
         if (!mob->isAlive()) continue;
+        if (!mob->canAttack()) continue;
 
-        if (aabbCollides(_base, mob) && mob->canAttack()) {
+        if (aabbCollides(_base, mob)) {
             _base->takeDamage(mob->getDamage());
+            mob->resetAttackCooldown();
+        } else if (_player != nullptr && _player->isAlive() && aabbCollides(_player, mob)) {
+            _player->takeDamage(mob->getDamage());
             mob->resetAttackCooldown();
         }
     }
 }
 
+void Game::handlePlayerDeathAndRespawn(float deltaTime) {
+    if (_player == nullptr) return;
+
+    if (!_player->isAlive() && _playerRespawnTimer <= 0.0f) {
+        _killCount = 0;
+        _playerRespawnTimer = PLAYER_RESPAWN_TIME;
+        return;
+    }
+
+    if (_playerRespawnTimer > 0.0f) {
+        _playerRespawnTimer -= deltaTime;
+        if (_playerRespawnTimer <= 0.0f) {
+            _playerRespawnTimer = 0.0f;
+            float px = BASE_X + BASE_SIZE / 2.0f - PLAYER_SIZE / 2.0f;
+            float py = BASE_Y + BASE_SIZE / 2.0f - PLAYER_SIZE / 2.0f;
+            _player->respawn(px, py);
+        }
+    }
+}
+
 void Game::removeDeadEntities() {
+    //TODO: считать мобов, которые умирают именно от руки игрока. (Пока все умирают таким образом).
+    for (auto& e : _entities) {
+        auto *mob = dynamic_cast<Mob*>(e.get());
+        if (mob != nullptr && !mob->isAlive()) {
+            ++_killCount;
+        }
+    }
+
     _entities.erase(
         std::remove_if(_entities.begin(), _entities.end(), [this](const auto &e) {
             return e.get() != _player && e.get() != _base && !e->isAlive();

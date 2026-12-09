@@ -3,6 +3,25 @@
 #include "../model/entities/Base.h"
 #include "../model/entities/Player.h"
 #include "../model/entities/Projectile.h"
+#include <iostream>
+#include <string>
+
+View::View(sf::RenderWindow &window) : _window(window) {
+    std::string path = std::string(ASSETS_DIR) + "/font.ttf";
+    _fontLoaded = _font.openFromFile(path);
+    if (!_fontLoaded) {
+        std::cout << "Warning: font not loaded from " << path << std::endl;
+    }
+}
+
+void View::drawText(const std::string &str, float x, float y, unsigned int size) {
+    if (!_fontLoaded) return;
+
+    sf::Text text(_font, str, size);
+    text.setPosition({x, y});
+    text.setFillColor(sf::Color::White);
+    _window.draw(text);
+}
 
 void View::render(const Game &game) {
     _window.clear(sf::Color(30, 30, 50));
@@ -10,22 +29,28 @@ void View::render(const Game &game) {
     auto &currentEntities = game.getEntities();
     for (const auto &e: currentEntities) {
         if (!e->isAlive()) continue;
+
         sf::RectangleShape rect({e->getWidth(), e->getHeight()});
         rect.setPosition({e->getX(), e->getY()});
-        if (dynamic_cast<Player *>(e.get())) rect.setFillColor(sf::Color::Green);
-        else if (dynamic_cast<Base *>(e.get())) rect.setFillColor(sf::Color::Blue);
-        else if (auto *mob = dynamic_cast<Mob *>(e.get())) {
-            float ratio = static_cast<float>(mob->getHp()) / static_cast<float>(mob->getMaxHp());
-            if (ratio > 0.67) {
-                rect.setFillColor(sf::Color(255, 0,0));
+
+        if (dynamic_cast<Player *>(e.get())) {
+            rect.setFillColor(sf::Color::Green);
+        } else if (dynamic_cast<Base *>(e.get())) {
+            rect.setFillColor(sf::Color::Blue);
+        } else if (auto *mob = dynamic_cast<Mob *>(e.get())) {
+            float ratio = mob->getHpRatio();
+            if (ratio > 0.67f) {
+                rect.setFillColor(sf::Color(255, 0, 0));
             } else if (ratio > 0.33f) {
                 rect.setFillColor(sf::Color(255, 80, 80));
             } else {
                 rect.setFillColor(sf::Color(255, 160, 160));
             }
+        } else if (dynamic_cast<Projectile *>(e.get())) {
+            rect.setFillColor(sf::Color::Yellow);
+        } else {
+            rect.setFillColor(sf::Color::White);
         }
-        else if (dynamic_cast<Projectile*>(e.get())) rect.setFillColor(sf::Color::Yellow);
-        else rect.setFillColor(sf::Color::White);
         _window.draw(rect);
     }
 
@@ -46,16 +71,42 @@ void View::render(const Game &game) {
 
     const Base *base = game.getBase();
     if (base != nullptr && base->getMaxHp() > 0) {
-        float ratio = static_cast<float>(base->getHp()) / static_cast<float>(base->getMaxHp());
-        sf::RectangleShape hpBackLine({200, 20});
-        hpBackLine.setPosition({10, 10});
-        hpBackLine.setFillColor(sf::Color(107, 107, 107));
-        _window.draw(hpBackLine);
+        float ratio = base->getHpRatio();
+
+        sf::RectangleShape hpBackground({200, 20});
+        hpBackground.setPosition({10, 10});
+        hpBackground.setFillColor(sf::Color(107, 107, 107));
+        _window.draw(hpBackground);
+
         sf::RectangleShape hpFilledLine({200 * ratio, 20});
         hpFilledLine.setPosition({10, 10});
         hpFilledLine.setFillColor(sf::Color(248, 0, 0));
         _window.draw(hpFilledLine);
+
+        std::string baseTaxe = "Base: " + std::to_string(base->getHp()) + "/" + std::to_string(base->getMaxHp());
+        drawText(baseTaxe, 220, 10, 16);
     }
+
+    if (player != nullptr && player->getMaxHp() > 0) {
+        float ratio = player->getHpRatio();
+
+        sf::RectangleShape bg({200, 20});
+        bg.setPosition({10, 40});
+        bg.setFillColor(sf::Color(107, 107, 107));
+        _window.draw(bg);
+
+        sf::RectangleShape fill({200 * ratio, 20});
+        fill.setPosition({10, 40});
+        fill.setFillColor(sf::Color(0, 200, 0));
+        _window.draw(fill);
+
+        std::string playerText = "Player: " + std::to_string(player->getHp())
+                                 + "/" + std::to_string(player->getMaxHp());
+        drawText(playerText, 220, 40, 16);
+    }
+
+    std::string killsText = "Kills: " + std::to_string(game.getKillCount());
+    drawText(killsText, 10, 70, 16);
 
     _window.display();
 }

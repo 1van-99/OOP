@@ -36,7 +36,9 @@ add_executable(lab_game src/main.cpp
         src/controller/Controller.h
         src/controller/Controller.cpp
         src/model/entities/Projectile.h
-        src/model/entities/Projectile.cpp)
+        src/model/entities/Projectile.cpp
+        src/model/entities/HealthEntity.h
+        src/model/entities/HealthEntity.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 
@@ -45,4 +47,8 @@ target_link_libraries(lab_game PRIVATE
         SFML::Graphics
         SFML::Window
         SFML::System
+)
+
+target_compile_definitions(lab_game PRIVATE
+        ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets"
 )

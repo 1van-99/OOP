@@ -36,6 +36,17 @@ void Player::resetShootCooldown() {
     _shootCooldown = _shootCooldownMax;
 }
 
+void Player::respawn(float spawnX, float spawnY) {
+    restoreFullHp();
+    setPosition(spawnX, spawnY);
+    _moveX = 0.0f;
+    _moveY = 0.0f;
+    _facingX = 1.0f;
+    _facingY = 0.0f;
+    _meleeCooldown = 0.0f;
+    _shootCooldown = 0.0f;
+}
+
 void Player::update(float deltaTime) {
     if (_moveX != 0.0f || _moveY != 0.0f) {
         _facingX = _moveX;

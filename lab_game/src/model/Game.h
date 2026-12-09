@@ -14,8 +14,10 @@ class Game {
     Player *_player = nullptr;
     Base *_base = nullptr;
 
-    float _spawnTimer = 0.0f;
-    float _spawnInterval = 3.0f;
+    float _mobSpawnTimer = 0.0f;
+    float _mobSpawnInterval = 3.0f;
+    int _killCount = 0;
+    float _playerRespawnTimer = 0.0f;
     bool _gameOver = false;
 
 public:
@@ -28,6 +30,8 @@ public:
     const Base *getBase() const;
 
     const Player *getPlayer() const;
+
+    int getKillCount() const;
 
     Player *getPlayerForInput() const;
 
@@ -46,7 +50,9 @@ private:
 
     void handleProjectileCollisions();
 
-    void handleMobBaseCollisions();
+    void handleMobAttack();
+
+    void handlePlayerDeathAndRespawn(float deltaTime);
 
     void removeDeadEntities();
 };

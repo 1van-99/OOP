@@ -33,5 +33,7 @@ public:
 
     void resetShootCooldown();
 
+    void respawn(float spawnX, float spawnY);
+
     void update(float deltaTime) override;
 };

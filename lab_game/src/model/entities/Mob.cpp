@@ -84,7 +84,7 @@ void Mob::update(float deltaTime) {
 }
 
 bool Mob::canAttack() const {
-    return _attackCooldown <= 0;
+    return _attackCooldown <= 0.0f;
 }
 
 void Mob::resetAttackCooldown() {
