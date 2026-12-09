@@ -8,15 +8,15 @@
 #include "entities/Mob.h"
 #include "entities/Projectile.h"
 #include "entities/Turret.h"
+#include "entities/WaveManager.h"
 
 class Game {
     std::vector<std::unique_ptr<Entity> > _entities;
 
     Player *_player = nullptr;
     Base *_base = nullptr;
+    WaveManager _waveManager;
 
-    float _mobSpawnTimer = 0.0f;
-    float _mobSpawnInterval = 3.0f;
     int _killCount = 0;
     float _playerRespawnTimer = 0.0f;
     int _turretCount = 0;
@@ -47,6 +47,8 @@ public:
 
     float getMapHeight() const;
 
+    int getCurrentWave() const;
+
     Player *getPlayerForInput() const;
 
     void playerMeleeAttack();
@@ -60,7 +62,7 @@ public:
     bool isGameOver() const;
 
 private:
-    void spawnMob();
+    void spawnMob(MobType type);
 
     void resolveMobBaseCollision(Mob *mob, float oldX, float oldY);
 

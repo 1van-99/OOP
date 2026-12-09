@@ -40,7 +40,11 @@ add_executable(lab_game src/main.cpp
         src/model/entities/HealthEntity.h
         src/model/entities/HealthEntity.cpp
         src/model/entities/Turret.h
-        src/model/entities/Turret.cpp)
+        src/model/entities/Turret.cpp
+        src/model/entities/FastMob.h
+        src/model/entities/TankMob.h
+        src/model/entities/WaveManager.h
+        src/model/entities/WaveManager.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 

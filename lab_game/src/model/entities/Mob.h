@@ -2,6 +2,12 @@
 
 #include "Character.h"
 
+enum class MobType {
+    Basic,
+    Fast,
+    Tank
+};
+
 class Mob : public Character {
     float _targetX = 0.0f;
     float _targetY = 0.0f;
@@ -19,6 +25,8 @@ public:
     ~Mob() override = default;
 
     void setTarget(float x, float y);
+
+    virtual MobType getType() const { return MobType::Basic; }
 
     float getEffectiveSpeed() const;
 

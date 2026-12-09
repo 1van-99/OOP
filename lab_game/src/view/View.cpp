@@ -82,14 +82,27 @@ void View::render(const Game &game) {
         } else if (dynamic_cast<Base *>(e.get())) {
             rect.setFillColor(sf::Color::Blue);
         } else if (auto *mob = dynamic_cast<Mob *>(e.get())) {
-            float ratio = mob->getHpRatio();
-            if (ratio > 0.67f) {
-                rect.setFillColor(sf::Color(255, 0, 0));
-            } else if (ratio > 0.33f) {
-                rect.setFillColor(sf::Color(255, 80, 80));
+            sf::Color baseColor;
+            if (mob->getType() == MobType::Fast) {
+                baseColor = sf::Color(255, 165, 0);   // оранжевый
+            } else if (mob->getType() == MobType::Tank) {
+                baseColor = sf::Color(150, 0, 0);     // тёмно-красный
             } else {
-                rect.setFillColor(sf::Color(255, 160, 160));
+                baseColor = sf::Color(255, 0, 0);     // красный (Basic)
             }
+
+            float ratio = mob->getHpRatio();
+            int boost = 160;
+            if (ratio > 0.67f) {
+                boost = 0;
+            } else if (ratio > 0.33f) {
+                boost = 80;
+            }
+
+            rect.setFillColor(sf::Color(
+                std::min(255, static_cast<int>(baseColor.r) + boost),
+                std::min(255, static_cast<int>(baseColor.g) + boost),
+                std::min(255, static_cast<int>(baseColor.b) + boost)));
         } else if (dynamic_cast<Projectile *>(e.get())) {
             rect.setFillColor(sf::Color::Yellow);
         } else if (dynamic_cast<Turret*>(e.get())) {
@@ -160,6 +173,9 @@ void View::render(const Game &game) {
     std::string turretText = "[2] Turret (" + std::to_string(game.getTurretCost()) + " kills) "
                              + std::to_string(game.getTurretCount()) + "/" + std::to_string(game.getMaxTurrets());
     drawText(turretText, 10, 125, 16);
+
+    std::string waveText = "Wave: " + std::to_string(game.getCurrentWave());
+    drawText(waveText, 10, 150, 16);
 
     _window.display();
 }

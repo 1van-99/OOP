@@ -1,4 +1,6 @@
 #include "Game.h"
+#include "entities/FastMob.h"
+#include "entities/TankMob.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -25,11 +27,13 @@ namespace {
     constexpr int PLAYER_HP = 100;
     constexpr float PLAYER_RESPAWN_TIME = 3.0f;
 
-    constexpr float MOB_SIZE = 20.0f;
-    constexpr float MOB_SPEED = 80.0f;
-    constexpr int MOB_HP = 30;
-    constexpr float MOB_ATTACK_RANGE = 0.0f;
-    constexpr int MOB_DAMAGE = 10;
+    constexpr int BASIC_MOB_HP = 30;
+    constexpr float BASIC_MOB_SIZE = 20.0f;
+    constexpr float BASIC_MOB_SPEED = 80.0f;
+    constexpr float BASIC_MOB_ATTACK_RANGE = 0.0f;
+    constexpr int BASIC_MOB_DAMAGE = 10;
+    constexpr float TANK_MOB_SIZE = 28.0f;
+    constexpr float FAST_MOB_SIZE = 16.0f;
 
     constexpr float KNOCKBACK_FORCE = 400.0f;
 
@@ -53,8 +57,7 @@ namespace {
     constexpr float TURRET_PROJECTILE_LIFETIME = 1.5f;
 
     bool aabbCollides(const Entity *a, const Entity *b) {
-        return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->
-               getY() +
+        return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->getY() +
                b->getHeight() && a->getY() + a->getHeight() >= b->getY();
     }
 
@@ -98,10 +101,19 @@ void Game::update(float deltaTime) {
         return;
     }
 
-    _mobSpawnTimer += deltaTime;
-    if (_mobSpawnTimer >= _mobSpawnInterval) {
-        spawnMob();
-        _mobSpawnTimer = 0.0f;
+    int aliveMobsCount = 0;
+    for (auto &e: _entities) {
+        auto *mob = dynamic_cast<Mob *>(e.get());
+        if (mob != nullptr && mob->isAlive()) {
+            ++aliveMobsCount;
+        }
+    }
+
+    _waveManager.update(deltaTime, aliveMobsCount);
+
+    if (_waveManager.hasPendingSpawn()) {
+        spawnMob(_waveManager.getPendingMobType());
+        _waveManager.clearPendingSpawn();
     }
 
     for (auto &e: _entities) {
@@ -172,6 +184,10 @@ float Game::getMapWidth() const {
     return MAP_WIDTH;
 }
 
+int Game::getCurrentWave() const {
+    return _waveManager.getCurrentWave();
+}
+
 Player *Game::getPlayerForInput() const {
     return _player;
 }
@@ -180,12 +196,19 @@ bool Game::isGameOver() const {
     return _gameOver;
 }
 
-void Game::spawnMob() {
+void Game::spawnMob(MobType type) {
+    float mobSize = BASIC_MOB_SIZE;
+    if (type == MobType::Tank) {
+        mobSize = TANK_MOB_SIZE;
+    } else if (type == MobType::Fast) {
+        mobSize = FAST_MOB_SIZE;
+    }
+
     float playerCx = _player->getX() + _player->getWidth() / 2.0f;
     float playerCy = _player->getY() + _player->getHeight() / 2.0f;
 
-    int mapW = static_cast<int>(MAP_WIDTH - MOB_SIZE);
-    int mapH = static_cast<int>(MAP_HEIGHT - MOB_SIZE);
+    int mapW = static_cast<int>(MAP_WIDTH - mobSize);
+    int mapH = static_cast<int>(MAP_HEIGHT - mobSize);
 
     float spawnX = 0.0f;
     float spawnY = 0.0f;
@@ -197,12 +220,12 @@ void Game::spawnMob() {
         auto candidateY = static_cast<float>(std::rand() % mapH);
 
         // Проверка 1: далеко от игрока
-        float dx = (candidateX + MOB_SIZE / 2.0f) - playerCx;
-        float dy = (candidateY + MOB_SIZE / 2.0f) - playerCy;
+        float dx = (candidateX + mobSize / 2.0f) - playerCx;
+        float dy = (candidateY + mobSize / 2.0f) - playerCy;
         if (dx * dx + dy * dy < SPAWN_RADIUS_SQ) continue;
 
         // Проверка 2: не близко к базе (включая «внутри базы»)
-        if (rectNearEntity(candidateX, candidateY, MOB_SIZE, MOB_SIZE, _base, BASE_SAFE_RADIUS)) continue;
+        if (rectNearEntity(candidateX, candidateY, mobSize, mobSize, _base, BASE_SAFE_RADIUS)) continue;
 
         spawnX = candidateX;
         spawnY = candidateY;
@@ -224,7 +247,7 @@ void Game::spawnMob() {
 
         if (std::rand() % 2 == 0) {
             if (playerCx < centerX) {
-                spawnX = MAP_WIDTH - MOB_SIZE;
+                spawnX = MAP_WIDTH - mobSize;
             } else {
                 spawnX = 0.0f;
             }
@@ -232,15 +255,23 @@ void Game::spawnMob() {
         } else {
             spawnX = midX;
             if (playerCy < centerY) {
-                spawnY = MAP_HEIGHT - MOB_SIZE;
+                spawnY = MAP_HEIGHT - mobSize;
             } else {
                 spawnY = 0.0f;
             }
         }
     }
 
-    auto mob = std::make_unique<Mob>(spawnX, spawnY, MOB_SIZE, MOB_SIZE,
-                                     MOB_SPEED, MOB_HP, MOB_ATTACK_RANGE, MOB_DAMAGE);
+    std::unique_ptr<Mob> mob;
+    if (type == MobType::Fast) {
+        mob = std::make_unique<FastMob>(spawnX, spawnY);
+    } else if (type == MobType::Tank) {
+        mob = std::make_unique<TankMob>(spawnX, spawnY);
+    } else {
+        mob = std::make_unique<Mob>(spawnX, spawnY, BASIC_MOB_SIZE, BASIC_MOB_SIZE, BASIC_MOB_SPEED, BASIC_MOB_HP,
+                                    BASIC_MOB_ATTACK_RANGE, BASIC_MOB_DAMAGE);
+    }
+
     mob->setTarget(BASE_X + BASE_SIZE / 2.0f, BASE_Y + BASE_SIZE / 2.0f);
     _entities.push_back(std::move(mob));
 }
