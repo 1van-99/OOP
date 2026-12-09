@@ -41,6 +41,17 @@ namespace {
     constexpr float SHOOT_RANGE = 900.0f;
     constexpr float SHOOT_RANGE_SQ = SHOOT_RANGE * SHOOT_RANGE;
 
+    constexpr int REPAIR_COST = 10;
+    constexpr int TURRET_COST = 20;
+    constexpr int MAX_TURRETS = 4;
+    constexpr float TURRET_SIZE = 30.0f;
+    constexpr float TURRET_ATTACK_RANGE = 250.0f;
+    constexpr int TURRET_DAMAGE = 5;
+    constexpr float TURRET_COOLDOWN = 0.8f;
+    constexpr float TURRET_OFFSET = 10.0f;
+    constexpr float TURRET_PROJECTILE_SPEED = 600.0f;
+    constexpr float TURRET_PROJECTILE_LIFETIME = 1.5f;
+
     bool aabbCollides(const Entity *a, const Entity *b) {
         return a->getX() <= b->getX() + b->getWidth() && a->getX() + a->getWidth() >= b->getX() && a->getY() <= b->
                getY() +
@@ -108,6 +119,8 @@ void Game::update(float deltaTime) {
 
     handleProjectileCollisions();
 
+    updateTurrets();
+
     handleMobAttack();
 
     handlePlayerDeathAndRespawn(deltaTime);
@@ -133,6 +146,22 @@ const Player *Game::getPlayer() const {
 
 int Game::getKillCount() const {
     return _killCount;
+}
+
+int Game::getTurretCount() const {
+    return _turretCount;
+}
+
+int Game::getRepairCost() const {
+    return REPAIR_COST;
+}
+
+int Game::getTurretCost() const {
+    return TURRET_COST;
+}
+
+int Game::getMaxTurrets() const {
+    return MAX_TURRETS;
 }
 
 float Game::getMapHeight() const {
@@ -184,8 +213,6 @@ void Game::spawnMob() {
     if (!success) {
         float centerX = MAP_WIDTH / 2.0f;
         float centerY = MAP_HEIGHT / 2.0f;
-        bool spawnRight = (playerCx < centerX);
-        bool spawnBottom = (playerCy < centerY);
 
         int halfSpan = static_cast<int>(MAP_WIDTH / 2.0f);
         int quarterOffset = static_cast<int>(MAP_WIDTH / 4.0f);
@@ -255,8 +282,8 @@ void Game::playerMeleeAttack() {
     }
 }
 
-Mob *Game::findMostDangerousMob() const {
-    if (_player == nullptr) return nullptr;
+Mob *Game::findMostDangerousMob(const Entity *shooter, float rangeSq) const {
+    if (shooter == nullptr) return nullptr;
 
     Mob *best = nullptr;
     float bestDistToBaseSq = std::numeric_limits<float>::max();
@@ -266,8 +293,8 @@ Mob *Game::findMostDangerousMob() const {
         if (mob == nullptr) continue;
         if (!mob->isAlive()) continue;
 
-        float distToPlayerSq = distanceSquaredBetweenCenters(_player, mob);
-        if (distToPlayerSq > SHOOT_RANGE_SQ) continue;
+        float distToShooterSq = distanceSquaredBetweenCenters(shooter, mob);
+        if (distToShooterSq > rangeSq) continue;
 
         float distToBaseSq = distanceSquaredBetweenCenters(_base, mob);
         if (distToBaseSq < bestDistToBaseSq) {
@@ -282,7 +309,7 @@ void Game::playerShootAttack() {
     if (_player == nullptr) return;
     if (!_player->isAlive() || !_player->canShoot()) return;
 
-    Mob *target = findMostDangerousMob();
+    Mob *target = findMostDangerousMob(_player, SHOOT_RANGE_SQ);
     if (target == nullptr) return;
 
     _player->resetShootCooldown();
@@ -310,6 +337,94 @@ void Game::playerShootAttack() {
     auto projectile = std::make_unique<Projectile>(projX, projY, PROJECTILE_SIZE_W, PROJECTILE_SIZE_H, vx, vy,
                                                    PROJECTILE_DAMAGE, PROJECTILE_LIFETIME);
     _entities.push_back(std::move(projectile));
+}
+
+void Game::repairBase() {
+    if (_base == nullptr) return;
+    if (_killCount < REPAIR_COST) return;
+    if (_base->isFullHp()) return;
+
+    _base->restoreFullHp();
+    _killCount -= REPAIR_COST;
+}
+
+void Game::buildTurret() {
+    if (_turretCount >= MAX_TURRETS) return;
+    if (_killCount < TURRET_COST) return;
+
+    float turretX = 0.0f;
+    float turretY = 0.0f;
+
+    switch (_turretCount) {
+        case 0: // TL
+            turretX = BASE_X + TURRET_OFFSET;
+            turretY = BASE_Y + TURRET_OFFSET;
+            break;
+        case 1: // TR
+            turretX = BASE_X + BASE_SIZE - TURRET_OFFSET - TURRET_SIZE;
+            turretY = BASE_Y + TURRET_OFFSET;
+            break;
+        case 2: // BR
+            turretX = BASE_X + BASE_SIZE - TURRET_OFFSET - TURRET_SIZE;
+            turretY = BASE_Y + BASE_SIZE - TURRET_OFFSET - TURRET_SIZE;
+            break;
+        case 3: // BL
+            turretX = BASE_X + TURRET_OFFSET;
+            turretY = BASE_Y + BASE_SIZE - TURRET_OFFSET - TURRET_SIZE;
+            break;
+        default:
+            return;
+    }
+
+    auto turret = std::make_unique<Turret>(turretX, turretY, TURRET_SIZE, TURRET_SIZE,
+                                           TURRET_ATTACK_RANGE, TURRET_DAMAGE, TURRET_COOLDOWN);
+    _entities.push_back(std::move(turret));
+
+    ++_turretCount;
+    _killCount -= TURRET_COST;
+}
+
+void Game::updateTurrets() {
+    // Собираем пули во временный вектор — нельзя push_back в _entities
+    // во время итерации по нему (инвалидация итераторов)
+    std::vector<std::unique_ptr<Projectile> > pendingProjectiles;
+
+    for (auto &e: _entities) {
+        auto *turret = dynamic_cast<Turret *>(e.get());
+        if (turret == nullptr) continue;
+        if (!turret->canShoot()) continue;
+
+        Mob *target = findMostDangerousMob(turret, turret->getAttackRangeSquared());
+        if (target == nullptr) continue;
+
+        float cxT = turret->getX() + turret->getWidth() / 2.0f;
+        float cyT = turret->getY() + turret->getHeight() / 2.0f;
+        float cxM = target->getX() + target->getWidth() / 2.0f;
+        float cyM = target->getY() + target->getHeight() / 2.0f;
+
+        float dx = cxM - cxT;
+        float dy = cyM - cyT;
+        float dist = std::sqrt(dx * dx + dy * dy);
+
+        if (dist == 0.0f) continue;
+
+        float vx = (dx / dist) * TURRET_PROJECTILE_SPEED;
+        float vy = (dy / dist) * TURRET_PROJECTILE_SPEED;
+
+        float projX = cxT - PROJECTILE_SIZE_W / 2.0f;
+        float projY = cyT - PROJECTILE_SIZE_H / 2.0f;
+
+        auto projectile = std::make_unique<Projectile>(
+            projX, projY, PROJECTILE_SIZE_W, PROJECTILE_SIZE_H,
+            vx, vy, turret->getDamage(), TURRET_PROJECTILE_LIFETIME);
+
+        pendingProjectiles.push_back(std::move(projectile));
+        turret->resetShootCooldown();
+    }
+
+    for (auto &p: pendingProjectiles) {
+        _entities.push_back(std::move(p));
+    }
 }
 
 void Game::handleProjectileCollisions() {

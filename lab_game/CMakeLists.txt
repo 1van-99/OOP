@@ -38,7 +38,9 @@ add_executable(lab_game src/main.cpp
         src/model/entities/Projectile.h
         src/model/entities/Projectile.cpp
         src/model/entities/HealthEntity.h
-        src/model/entities/HealthEntity.cpp)
+        src/model/entities/HealthEntity.cpp
+        src/model/entities/Turret.h
+        src/model/entities/Turret.cpp)
 
 target_compile_features(lab_game PRIVATE cxx_std_17)
 

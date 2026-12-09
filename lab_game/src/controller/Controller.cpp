@@ -1,6 +1,5 @@
 #include "Controller.h"
 #include <SFML/Window/Keyboard.hpp>
-
 #include "SFML/Window/Mouse.hpp"
 
 void Controller::handleInput(Game &game) {
@@ -39,4 +38,16 @@ void Controller::handleInput(Game &game) {
     if (shootTriggered) {
         game.playerShootAttack();
     }
+
+    bool repairPressed = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Num1);
+    if (repairPressed && !_prevRepairPressed) {
+        game.repairBase();
+    }
+    _prevRepairPressed = repairPressed;
+
+    bool buildPressed = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Num2);
+    if (buildPressed && !_prevBuildPressed) {
+        game.buildTurret();
+    }
+    _prevBuildPressed = buildPressed;
 }

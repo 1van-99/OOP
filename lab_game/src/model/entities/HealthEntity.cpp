@@ -23,6 +23,10 @@ void HealthEntity::restoreFullHp() {
     _hp = _maxHp;
 }
 
+bool HealthEntity::isFullHp() const {
+    return _hp >= _maxHp;
+}
+
 float HealthEntity::getHpRatio() const {
     if (_maxHp <= 0) {
         return 0.0f;

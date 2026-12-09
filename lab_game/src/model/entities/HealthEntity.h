@@ -24,5 +24,7 @@ public:
 
     void restoreFullHp();
 
+    bool isFullHp() const;
+
     float getHpRatio() const;
 };

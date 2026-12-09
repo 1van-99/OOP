@@ -3,6 +3,7 @@
 #include "../model/entities/Base.h"
 #include "../model/entities/Player.h"
 #include "../model/entities/Projectile.h"
+#include "../model/entities/Turret.h"
 #include <algorithm>
 #include <iostream>
 #include <string>
@@ -91,6 +92,8 @@ void View::render(const Game &game) {
             }
         } else if (dynamic_cast<Projectile *>(e.get())) {
             rect.setFillColor(sf::Color::Yellow);
+        } else if (dynamic_cast<Turret*>(e.get())) {
+            rect.setFillColor(sf::Color(160, 50, 200));
         } else {
             rect.setFillColor(sf::Color::White);
         }
@@ -150,6 +153,13 @@ void View::render(const Game &game) {
 
     std::string killsText = "Kills: " + std::to_string(game.getKillCount());
     drawText(killsText, 10, 70, 16);
+
+    std::string repairText = "[1] Repair (" + std::to_string(game.getRepairCost()) + " kills)";
+    drawText(repairText, 10, 100, 16);
+
+    std::string turretText = "[2] Turret (" + std::to_string(game.getTurretCost()) + " kills) "
+                             + std::to_string(game.getTurretCount()) + "/" + std::to_string(game.getMaxTurrets());
+    drawText(turretText, 10, 125, 16);
 
     _window.display();
 }

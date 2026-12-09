@@ -7,6 +7,7 @@
 #include "entities/Player.h"
 #include "entities/Mob.h"
 #include "entities/Projectile.h"
+#include "entities/Turret.h"
 
 class Game {
     std::vector<std::unique_ptr<Entity> > _entities;
@@ -18,6 +19,7 @@ class Game {
     float _mobSpawnInterval = 3.0f;
     int _killCount = 0;
     float _playerRespawnTimer = 0.0f;
+    int _turretCount = 0;
     bool _gameOver = false;
 
 public:
@@ -33,6 +35,14 @@ public:
 
     int getKillCount() const;
 
+    int getTurretCount() const;
+
+    int getRepairCost() const;
+
+    int getTurretCost() const;
+
+    int getMaxTurrets() const;
+
     float getMapWidth() const;
 
     float getMapHeight() const;
@@ -43,6 +53,10 @@ public:
 
     void playerShootAttack();
 
+    void repairBase();
+
+    void buildTurret();
+
     bool isGameOver() const;
 
 private:
@@ -52,9 +66,11 @@ private:
 
     void clampPlayerToMap();
 
-    Mob *findMostDangerousMob() const;
+    Mob *findMostDangerousMob(const Entity *shooter, float rangeSq) const;
 
     void handleProjectileCollisions();
+
+    void updateTurrets();
 
     void handleMobAttack();
 
