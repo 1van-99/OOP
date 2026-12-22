@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+#include <algorithm>
 #include "Character.h"
 
 enum class MobType {
@@ -17,9 +19,7 @@ class Mob : public Character {
     float _attackCooldownMax = 1.0f;
 
 public:
-    Mob(float x, float y, float width, float height,
-        float speed, int hp, float attackRange, int damage) : Character(x, y, width, height, speed, hp, attackRange,
-                                                                        damage) {
+    Mob(float x, float y, const CharacterParams &p) : Character(x, y, p) {
     }
 
     ~Mob() override = default;
@@ -37,4 +37,9 @@ public:
     void applyKnockback(float dx, float dy);
 
     void update(float deltaTime) override;
+
+private:
+    std::pair<float, float> getMovementVector() const;
+
+    void knockbackUpdate(float frictionFall);
 };

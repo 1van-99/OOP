@@ -4,8 +4,8 @@
 
 class TankMob : public Mob {
 public:
-    TankMob(float x, float y)
-        : Mob(x, y, 28.0f, 28.0f, 40.0f, 100, 0.0f, 20) {
+    TankMob(float x, float y, const CharacterParams &p)
+        : Mob(x, y, p) {
     }
 
     ~TankMob() override = default;

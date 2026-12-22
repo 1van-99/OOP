@@ -46,7 +46,7 @@ add_executable(lab_game src/main.cpp
         src/model/entities/WaveManager.h
         src/model/entities/WaveManager.cpp)
 
-target_compile_features(lab_game PRIVATE cxx_std_17)
+target_compile_features(lab_game PRIVATE cxx_std_20)
 
 # Линкуем SFML. Имена таргетов SFML 3 имеют префикс SFML::
 target_link_libraries(lab_game PRIVATE

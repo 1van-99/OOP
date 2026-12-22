@@ -1,7 +1,15 @@
 #pragma once
 
 #include "HealthEntity.h"
-#include "../interfaces/IDamageable.h"
+
+struct CharacterParams {
+    float width = 0.0f;
+    float height = 0.0f;
+    float speed = 0.0f;
+    int hp = 0;
+    float attackRange = 0.0f;
+    int damage = 0;
+};
 
 class Character : public HealthEntity {
     float _speed;
@@ -9,10 +17,10 @@ class Character : public HealthEntity {
     int _damage;
 
 public:
-    Character(float x, float y, float width, float height, float speed, int hp, float attackRange,
-              int damage) : HealthEntity(x, y, width, height, hp), _speed(speed),
-                            _attackRangeSquared(attackRange * attackRange),
-                            _damage(damage) {
+    Character(float x, float y, const CharacterParams &p) : HealthEntity(x, y, p.width, p.height, p.hp),
+                                                            _speed(p.speed),
+                                                            _attackRangeSquared(p.attackRange * p.attackRange),
+                                                            _damage(p.damage) {
     }
 
     ~Character() override = default;

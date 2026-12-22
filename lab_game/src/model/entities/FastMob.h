@@ -4,8 +4,8 @@
 
 class FastMob : public Mob {
 public:
-    FastMob(float x, float y)
-        : Mob(x, y, 16.0f, 16.0f, 150.0f, 15, 0.0f, 5) {
+    FastMob(float x, float y, const CharacterParams &p)
+        : Mob(x, y, p) {
     }
 
     ~FastMob() override = default;

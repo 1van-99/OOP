@@ -30,6 +30,8 @@ int main() {
             }
         }
 
+        // if window == closed?
+
         controller.handleInput(game);
 
         game.update(dt);

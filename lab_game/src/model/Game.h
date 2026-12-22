@@ -11,10 +11,11 @@
 #include "entities/WaveManager.h"
 
 class Game {
-    std::vector<std::unique_ptr<Entity> > _entities;
-
-    Player *_player = nullptr;
-    Base *_base = nullptr;
+    std::unique_ptr<Base> _base;
+    std::unique_ptr<Player> _player;
+    std::vector<std::unique_ptr<Mob>> _mobs;
+    std::vector<std::unique_ptr<Turret>> _turrets;
+    std::vector<std::unique_ptr<Projectile>> _projectiles;
     WaveManager _waveManager;
 
     int _killCount = 0;
@@ -27,11 +28,15 @@ public:
 
     void update(float deltaTime);
 
-    const std::vector<std::unique_ptr<Entity> > &getEntities() const;
-
     const Base *getBase() const;
 
     const Player *getPlayer() const;
+
+    const std::vector<std::unique_ptr<Mob>>& getMobs() const;
+
+    const std::vector<std::unique_ptr<Turret>>& getTurrets() const;
+
+    const std::vector<std::unique_ptr<Projectile>>& getProjectiles() const;
 
     int getKillCount() const;
 

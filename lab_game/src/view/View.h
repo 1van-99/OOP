@@ -17,4 +17,6 @@ public:
 
 private:
     void drawText(const std::string &str, float x, float y, unsigned int size);
+
+    void setupCam(const Game &game);
 };

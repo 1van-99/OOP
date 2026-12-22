@@ -13,8 +13,7 @@ class Player : public Character {
     float _shootCooldownMax = 0.7f;
 
 public:
-    Player(float x, float y, float width, float height, float speed, int hp, float attackRange,
-           int damage) : Character(x, y, width, height, speed, hp, attackRange, damage) {
+    Player(float x, float y, const CharacterParams &p) : Character(x, y, p) {
     }
 
     ~Player() override = default;

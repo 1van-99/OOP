@@ -8,6 +8,41 @@
 #include <iostream>
 #include <string>
 
+namespace {
+    sf::Color mobBaseColor(MobType type) {
+        switch (type) {
+            case MobType::Fast:
+                return sf::Color(255, 165, 0);   // оранжевый
+            case MobType::Tank:
+                return sf::Color(150, 0, 0);     // тёмно-красный
+            case MobType::Basic:
+                return sf::Color(255, 0, 0);
+            default:
+                return sf::Color(255, 0, 0);     // красный
+        }
+    }
+
+    sf::Color tintByHp(sf::Color base, float ratio) {
+        int boost = 160;
+        if (ratio > 0.67f) {
+            boost = 0;
+        } else if (ratio > 0.33f) {
+            boost = 80;
+        }
+        return sf::Color(
+            std::min(255, static_cast<int>(base.r) + boost),
+            std::min(255, static_cast<int>(base.g) + boost),
+            std::min(255, static_cast<int>(base.b) + boost));
+    }
+
+    void drawEntityRect(sf::RenderWindow& window, const Entity& e, sf::Color color) {
+        sf::RectangleShape rect({e.getWidth(), e.getHeight()});
+        rect.setPosition({e.getX(), e.getY()});
+        rect.setFillColor(color);
+        window.draw(rect);
+    }
+}
+
 View::View(sf::RenderWindow &window) : _window(window) {
     sf::Vector2u windowSize = _window.getSize();
     _camera.setSize({static_cast<float>(windowSize.x), static_cast<float>(windowSize.y)});
@@ -28,12 +63,9 @@ void View::drawText(const std::string &str, float x, float y, unsigned int size)
     _window.draw(text);
 }
 
-void View::render(const Game &game) {
-    _window.clear(sf::Color(30, 30, 50));
-
+void View::setupCam(const Game &game) {
     const Player *player = game.getPlayer();
     const Base *base = game.getBase();
-
     float targetCx = 0.0f;
     float targetCy = 0.0f;
 
@@ -68,52 +100,25 @@ void View::render(const Game &game) {
 
     _camera.setCenter({camX, camY});
     _window.setView(_camera);
+}
 
+void View::render(const Game &game) {
+    _window.clear(sf::Color(30, 30, 50));
 
-    auto &currentEntities = game.getEntities();
-    for (const auto &e: currentEntities) {
-        if (!e->isAlive()) continue;
+    const Player *player = game.getPlayer();
+    const Base *base = game.getBase();
 
-        sf::RectangleShape rect({e->getWidth(), e->getHeight()});
-        rect.setPosition({e->getX(), e->getY()});
+    setupCam(game);
 
-        if (dynamic_cast<Player *>(e.get())) {
-            rect.setFillColor(sf::Color::Green);
-        } else if (dynamic_cast<Base *>(e.get())) {
-            rect.setFillColor(sf::Color::Blue);
-        } else if (auto *mob = dynamic_cast<Mob *>(e.get())) {
-            sf::Color baseColor;
-            if (mob->getType() == MobType::Fast) {
-                baseColor = sf::Color(255, 165, 0);   // оранжевый
-            } else if (mob->getType() == MobType::Tank) {
-                baseColor = sf::Color(150, 0, 0);     // тёмно-красный
-            } else {
-                baseColor = sf::Color(255, 0, 0);     // красный (Basic)
-            }
-
-            float ratio = mob->getHpRatio();
-            int boost = 160;
-            if (ratio > 0.67f) {
-                boost = 0;
-            } else if (ratio > 0.33f) {
-                boost = 80;
-            }
-
-            rect.setFillColor(sf::Color(
-                std::min(255, static_cast<int>(baseColor.r) + boost),
-                std::min(255, static_cast<int>(baseColor.g) + boost),
-                std::min(255, static_cast<int>(baseColor.b) + boost)));
-        } else if (dynamic_cast<Projectile *>(e.get())) {
-            rect.setFillColor(sf::Color::Yellow);
-        } else if (dynamic_cast<Turret*>(e.get())) {
-            rect.setFillColor(sf::Color(160, 50, 200));
-        } else {
-            rect.setFillColor(sf::Color::White);
-        }
-        _window.draw(rect);
+    //База
+    if (base != nullptr && base->isAlive()) {
+        drawEntityRect(_window, *base, sf::Color::Blue);
     }
 
+    // Игрок
     if (player != nullptr && player->isAlive()) {
+        drawEntityRect(_window, *player, sf::Color::Green);
+        //Направление взгляда
         const float dotRadius = 3.0f;
         float offset = player->getWidth() / 4.0f;
         float cx = player->getX() + player->getWidth() / 2.0f;
@@ -125,6 +130,25 @@ void View::render(const Game &game) {
         dot.setFillColor(sf::Color::Red);
         dot.setPosition({dotX - dotRadius, dotY - dotRadius});
         _window.draw(dot);
+    }
+
+    // Турели
+    for (const auto& turret : game.getTurrets()) {
+        if (!turret->isAlive()) continue;
+        drawEntityRect(_window, *turret, sf::Color(160, 50, 200));
+    }
+
+    // Мобы
+    for (const auto& mob : game.getMobs()) {
+        if (!mob->isAlive()) continue;
+        sf::Color color = tintByHp(mobBaseColor(mob->getType()), mob->getHpRatio());
+        drawEntityRect(_window, *mob, color);
+    }
+
+    // Снаряды
+    for (const auto& proj : game.getProjectiles()) {
+        if (!proj->isAlive()) continue;
+        drawEntityRect(_window, *proj, sf::Color::Yellow);
     }
 
     _window.setView(_window.getDefaultView());
