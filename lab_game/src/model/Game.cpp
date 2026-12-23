@@ -84,10 +84,10 @@ namespace {
     }
 
     float distanceSquaredBetweenCenters(const Entity *a, const Entity *b) {
-        float cxA = a->getX() + a->getWidth() / 2;
-        float cyA = a->getY() + a->getHeight() / 2;
-        float cxB = b->getX() + b->getWidth() / 2;
-        float cyB = b->getY() + b->getHeight() / 2;
+        float cxA = a->getX() + a->getWidth() / 2.0f;
+        float cyA = a->getY() + a->getHeight() / 2.0f;
+        float cxB = b->getX() + b->getWidth() / 2.0f;
+        float cyB = b->getY() + b->getHeight() / 2.0f;
         float dx = cxA - cxB;
         float dy = cyA - cyB;
         return dx * dx + dy * dy;
@@ -114,14 +114,6 @@ namespace {
                     .damage = TANK_MOB_DAMAGE
                 };
             case MobType::Basic:
-                return CharacterParams{
-                    .width = BASIC_MOB_SIZE,
-                    .height = BASIC_MOB_SIZE,
-                    .speed = BASIC_MOB_SPEED,
-                    .hp = BASIC_MOB_HP,
-                    .attackRange = BASIC_MOB_ATTACK_RANGE,
-                    .damage = BASIC_MOB_DAMAGE
-                };
             default:
                 return CharacterParams{
                     .width = BASIC_MOB_SIZE,
@@ -169,22 +161,16 @@ void Game::update(float deltaTime) {
         _waveManager.clearPendingSpawn();
     }
 
-    if (_player != nullptr) {
-        _player->update(deltaTime);
-    }
-
-    if (_base != nullptr) {
-        _base->update(deltaTime);
-    }
+    _player->update(deltaTime);
+    _base->update(deltaTime);
 
     for (auto &mob: _mobs) {
+        if (!mob->isAlive()) continue;
         float oldX = mob->getX();
         float oldY = mob->getY();
         mob->update(deltaTime);
 
-        if (_base != nullptr) {
-            resolveMobBaseCollision(mob.get(), oldX, oldY);
-        }
+        resolveMobBaseCollision(mob.get(), oldX, oldY);
     }
 
     for (auto &turret: _turrets) {
@@ -207,7 +193,7 @@ void Game::update(float deltaTime) {
 
     removeDeadEntities();
 
-    if (_base != nullptr && !_base->isAlive()) {
+    if (!_base->isAlive()) {
         _gameOver = true;
     }
 }
@@ -264,8 +250,12 @@ int Game::getCurrentWave() const {
     return _waveManager.getCurrentWave();
 }
 
-Player *Game::getPlayerForInput() const {
-    return _player.get();
+void Game::setPlayerMovement(float dx, float dy) {
+    if (!_player->isAlive()) {
+        _player->setMovementVector(0.0f, 0.0f);
+        return;
+    }
+    _player->setMovementVector(dx, dy);
 }
 
 bool Game::isGameOver() const {
@@ -348,7 +338,6 @@ void Game::spawnMob(MobType type) {
 }
 
 void Game::playerMeleeAttack() {
-    if (_player == nullptr) return;
     if (!_player->isAlive() || !_player->canMeleeAttack()) return;
     _player->resetMeleeCooldown();
 
@@ -383,8 +372,6 @@ void Game::playerMeleeAttack() {
 }
 
 Mob *Game::findMostDangerousMob(const Entity *shooter, float rangeSq) const {
-    if (shooter == nullptr) return nullptr;
-
     Mob *best = nullptr;
     float bestDistToBaseSq = std::numeric_limits<float>::max();
 
@@ -404,7 +391,6 @@ Mob *Game::findMostDangerousMob(const Entity *shooter, float rangeSq) const {
 }
 
 void Game::playerShootAttack() {
-    if (_player == nullptr) return;
     if (!_player->isAlive() || !_player->canShoot()) return;
 
     Mob *target = findMostDangerousMob(_player.get(), SHOOT_RANGE_SQ);
@@ -432,21 +418,28 @@ void Game::playerShootAttack() {
     float projX = cxP - PROJECTILE_SIZE_W / 2.0f;
     float projY = cyP - PROJECTILE_SIZE_H / 2.0f;
 
-    auto projectile = std::make_unique<Projectile>(projX, projY, PROJECTILE_SIZE_W, PROJECTILE_SIZE_H, vx, vy,
-                                                   PROJECTILE_DAMAGE, PROJECTILE_LIFETIME);
+    auto projectile = std::make_unique<Projectile>(projX, projY, ProjectileParams{
+        .width = PROJECTILE_SIZE_W,
+        .height = PROJECTILE_SIZE_H,
+        .velocityX = vx,
+        .velocityY = vy,
+        .damage = PROJECTILE_DAMAGE,
+        .lifetime = PROJECTILE_LIFETIME
+    });
     _projectiles.push_back(std::move(projectile));
 }
 
 void Game::repairBase() {
-    if (_base == nullptr) return;
-    if (_killCount < REPAIR_COST) return;
+    if (!_player->isAlive()) return;
     if (_base->isFullHp()) return;
+    if (_killCount < REPAIR_COST) return;
 
     _base->restoreFullHp();
     _killCount -= REPAIR_COST;
 }
 
 void Game::buildTurret() {
+    if (!_player->isAlive()) return;
     if (_turretCount >= MAX_TURRETS) return;
     if (_killCount < TURRET_COST) return;
 
@@ -507,8 +500,14 @@ void Game::updateTurrets() {
         float projY = cyT - PROJECTILE_SIZE_H / 2.0f;
 
         auto projectile = std::make_unique<Projectile>(
-            projX, projY, PROJECTILE_SIZE_W, PROJECTILE_SIZE_H,
-            vx, vy, turret->getDamage(), TURRET_PROJECTILE_LIFETIME);
+            projX, projY, ProjectileParams{
+                .width = PROJECTILE_SIZE_W,
+                .height = PROJECTILE_SIZE_H,
+                .velocityX = vx,
+                .velocityY = vy,
+                .damage = turret->getDamage(),
+                .lifetime = TURRET_PROJECTILE_LIFETIME
+            });
 
         _projectiles.push_back(std::move(projectile));
         turret->resetShootCooldown();
@@ -565,8 +564,6 @@ void Game::resolveMobBaseCollision(Mob *mob, float oldX, float oldY) {
 }
 
 void Game::clampPlayerToMap() {
-    if (_player == nullptr) return;
-
     float px = _player->getX();
     float py = _player->getY();
     float maxX = MAP_WIDTH - _player->getWidth();
@@ -595,7 +592,7 @@ void Game::handleMobAttack() {
         if (aabbCollides(_base.get(), mob.get())) {
             _base->takeDamage(mob->getDamage());
             mob->resetAttackCooldown();
-        } else if (_player != nullptr && _player->isAlive() && aabbCollides(_player.get(), mob.get())) {
+        } else if (_player->isAlive() && aabbCollides(_player.get(), mob.get())) {
             _player->takeDamage(mob->getDamage());
             mob->resetAttackCooldown();
         }
@@ -603,8 +600,6 @@ void Game::handleMobAttack() {
 }
 
 void Game::handlePlayerDeathAndRespawn(float deltaTime) {
-    if (_player == nullptr) return;
-
     if (!_player->isAlive() && _playerRespawnTimer <= 0.0f) {
         _killCount = 0;
         _playerRespawnTimer = PLAYER_RESPAWN_TIME;

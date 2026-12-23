@@ -6,5 +6,5 @@ class Controller {
     bool _prevRepairPressed = false;
     bool _prevBuildPressed = false;
 public:
-    void handleInput(Game& game);
+    void handleInput(Game &game);
 };

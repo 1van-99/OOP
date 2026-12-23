@@ -1,6 +1,7 @@
 #include "Mob.h"
 
 #include <cmath>
+#include <algorithm>
 
 namespace {
     constexpr float FRICTION = 1200.0f;
@@ -62,6 +63,7 @@ std::pair<float, float> Mob::getMovementVector() const {
 
 
 void Mob::update(float deltaTime) {
+    if (!isAlive()) return;
     auto speedVector = getMovementVector();
     moveBy(speedVector.first * deltaTime, speedVector.second * deltaTime);
 

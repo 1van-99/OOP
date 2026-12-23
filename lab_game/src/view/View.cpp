@@ -7,39 +7,101 @@
 #include <algorithm>
 #include <iostream>
 #include <string>
+#include <string_view>
 
 namespace {
+    constexpr std::string_view BASE_TEX_FILE = "base.png";
+    constexpr std::string_view PLAYER_TEX_FILE = "player.png";
+    constexpr std::string_view MOB_BASIC_TEX_FILE = "mob_basic.png";
+    constexpr std::string_view MOB_FAST_TEX_FILE = "mob_fast.png";
+    constexpr std::string_view MOB_TANK_TEX_FILE = "mob_tank.png";
+    constexpr std::string_view TURRET_TEX_FILE = "turret.png";
+    constexpr std::string_view PROJECTILE_TEX_FILE = "projectile.png";
+
+    constexpr float PLAYER_VISUAL_SCALE = 3.0f;
+    constexpr float MOB_VISUAL_SCALE = 2.7f;
+    constexpr float TURRET_VISUAL_SCALE = 1.4f;
+    constexpr float PROJECTILE_VISUAL_SCALE = 4.0f;
+
+    const sf::Color BACKGROUND_COLOR(30, 30, 50);
+    const sf::Color HP_BAR_BG_COLOR(107, 107, 107);
+    const sf::Color BASE_HP_FILL_COLOR(248, 0, 0);
+    const sf::Color PLAYER_HP_FILL_COLOR(0, 200, 0);
+
+    constexpr float HP_BAR_WIDTH = 200.0f;
+    constexpr float HP_BAR_HEIGHT = 20.0f;
+    constexpr unsigned int HUD_FONT_SIZE = 16;
+
+    const sf::Vector2f BASE_BAR_POS{10.0f, 10.0f};
+    const sf::Vector2f BASE_TEXT_POS{220.0f, 10.0f};
+    const sf::Vector2f PLAYER_BAR_POS{10.0f, 40.0f};
+    const sf::Vector2f PLAYER_TEXT_POS{220.0f, 40.0f};
+
+    const sf::Vector2f KILLS_TEXT_POS{10.0f, 70.0f};
+    const sf::Vector2f REPAIR_TEXT_POS{10.0f, 100.0f};
+    const sf::Vector2f TURRET_TEXT_POS{10.0f, 125.0f};
+    const sf::Vector2f WAVE_TEXT_POS{10.0f, 150.0f};
+
+    const std::string BASE_LABEL = "Base";
+    const std::string PLAYER_LABEL = "Player";
+
     sf::Color mobBaseColor(MobType type) {
         switch (type) {
             case MobType::Fast:
-                return sf::Color(255, 165, 0);   // оранжевый
+                return {255, 165, 0}; // оранжевый
             case MobType::Tank:
-                return sf::Color(150, 0, 0);     // тёмно-красный
+                return {150, 0, 0}; // тёмно-красный
             case MobType::Basic:
-                return sf::Color(255, 0, 0);
             default:
-                return sf::Color(255, 0, 0);     // красный
+                return {255, 0, 0}; // красный
         }
     }
 
-    sf::Color tintByHp(sf::Color base, float ratio) {
-        int boost = 160;
+    sf::Color damageTint(float ratio) {
         if (ratio > 0.67f) {
-            boost = 0;
-        } else if (ratio > 0.33f) {
-            boost = 80;
+            return sf::Color::White;
         }
-        return sf::Color(
-            std::min(255, static_cast<int>(base.r) + boost),
-            std::min(255, static_cast<int>(base.g) + boost),
-            std::min(255, static_cast<int>(base.b) + boost));
+        if (ratio > 0.33f) {
+            return {255, 200, 200};
+        }
+        return {255, 130, 130};
     }
 
-    void drawEntityRect(sf::RenderWindow& window, const Entity& e, sf::Color color) {
-        sf::RectangleShape rect({e.getWidth(), e.getHeight()});
-        rect.setPosition({e.getX(), e.getY()});
-        rect.setFillColor(color);
-        window.draw(rect);
+    void loadTexture(sf::Texture &tex, std::string_view fileName) {
+        std::string path = std::string(ASSETS_DIR) + "/" + std::string(fileName);
+        if (!tex.loadFromFile(path)) {
+            std::cout << "Warning: texture not loaded from " << path << std::endl;
+        }
+        tex.setSmooth(true);
+    }
+
+    void drawEntity(sf::RenderWindow &window,
+                    const Entity &e,
+                    const sf::Texture &tex,
+                    sf::Color spriteColor,
+                    sf::Color fallbackColor,
+                    float visualScale = 1.0f) {
+        float w = e.getWidth() * visualScale;
+        float h = e.getHeight() * visualScale;
+        float x = e.getX() - (w - e.getWidth()) * 0.5f;
+        float y = e.getY() - (h - e.getHeight()) * 0.5f;
+
+        if (tex.getSize().x == 0 || tex.getSize().y == 0) {
+            sf::RectangleShape rect({w, h});
+            rect.setPosition({x, y});
+            rect.setFillColor(fallbackColor);
+            window.draw(rect);
+            return;
+        }
+
+        sf::Sprite sprite(tex);
+        sprite.setPosition({x, y});
+        sprite.setScale({
+            w / static_cast<float>(tex.getSize().x),
+            h / static_cast<float>(tex.getSize().y)
+        });
+        sprite.setColor(spriteColor);
+        window.draw(sprite);
     }
 }
 
@@ -52,6 +114,14 @@ View::View(sf::RenderWindow &window) : _window(window) {
     if (!_fontLoaded) {
         std::cout << "Warning: font not loaded from " << path << std::endl;
     }
+
+    loadTexture(_baseTex, BASE_TEX_FILE);
+    loadTexture(_playerTex, PLAYER_TEX_FILE);
+    loadTexture(_mobBasicTex, MOB_BASIC_TEX_FILE);
+    loadTexture(_mobFastTex, MOB_FAST_TEX_FILE);
+    loadTexture(_mobTankTex, MOB_TANK_TEX_FILE);
+    loadTexture(_turretTex, TURRET_TEX_FILE);
+    loadTexture(_projectileTex, PROJECTILE_TEX_FILE);
 }
 
 void View::drawText(const std::string &str, float x, float y, unsigned int size) {
@@ -63,21 +133,38 @@ void View::drawText(const std::string &str, float x, float y, unsigned int size)
     _window.draw(text);
 }
 
+void View::drawHpBar(sf::Vector2f barPos, sf::Vector2f textPos,
+                     float ratio, int hp, int maxHp,
+                     const std::string &label, sf::Color fillColor) {
+    sf::RectangleShape bg({HP_BAR_WIDTH, HP_BAR_HEIGHT});
+    bg.setPosition(barPos);
+    bg.setFillColor(HP_BAR_BG_COLOR);
+    _window.draw(bg);
+
+    sf::RectangleShape fill({HP_BAR_WIDTH * ratio, HP_BAR_HEIGHT});
+    fill.setPosition(barPos);
+    fill.setFillColor(fillColor);
+    _window.draw(fill);
+
+    std::string str = label + ": " + std::to_string(hp) + "/" + std::to_string(maxHp);
+    drawText(str, textPos.x, textPos.y, HUD_FONT_SIZE);
+}
+
 void View::setupCam(const Game &game) {
+    sf::Vector2u ws = _window.getSize();
+    _camera.setSize({static_cast<float>(ws.x), static_cast<float>(ws.y)});
+
     const Player *player = game.getPlayer();
     const Base *base = game.getBase();
     float targetCx = 0.0f;
     float targetCy = 0.0f;
 
-    if (player != nullptr && player->isAlive()) {
+    if (player->isAlive()) {
         targetCx = player->getX() + player->getWidth() / 2.0f;
         targetCy = player->getY() + player->getHeight() / 2.0f;
-    } else if (base != nullptr) {
+    } else {
         targetCx = base->getX() + base->getWidth() / 2.0f;
         targetCy = base->getY() + base->getHeight() / 2.0f;
-    } else {
-        targetCx = game.getMapWidth() / 2.0f;
-        targetCy = game.getMapHeight() / 2.0f;
     }
 
     sf::Vector2f camSize = _camera.getSize();
@@ -103,7 +190,7 @@ void View::setupCam(const Game &game) {
 }
 
 void View::render(const Game &game) {
-    _window.clear(sf::Color(30, 30, 50));
+    _window.clear(BACKGROUND_COLOR);
 
     const Player *player = game.getPlayer();
     const Base *base = game.getBase();
@@ -111,95 +198,68 @@ void View::render(const Game &game) {
     setupCam(game);
 
     //База
-    if (base != nullptr && base->isAlive()) {
-        drawEntityRect(_window, *base, sf::Color::Blue);
+    if (base->isAlive()) {
+        drawEntity(_window, *base, _baseTex, sf::Color::White, sf::Color::Blue);
     }
 
     // Игрок
-    if (player != nullptr && player->isAlive()) {
-        drawEntityRect(_window, *player, sf::Color::Green);
-        //Направление взгляда
-        const float dotRadius = 3.0f;
-        float offset = player->getWidth() / 4.0f;
-        float cx = player->getX() + player->getWidth() / 2.0f;
-        float cy = player->getY() + player->getHeight() / 2.0f;
-        float dotX = cx + player->getFacingX() * offset;
-        float dotY = cy + player->getFacingY() * offset;
-
-        sf::CircleShape dot(dotRadius);
-        dot.setFillColor(sf::Color::Red);
-        dot.setPosition({dotX - dotRadius, dotY - dotRadius});
-        _window.draw(dot);
+    if (player->isAlive()) {
+        drawEntity(_window, *player, _playerTex, sf::Color::White, sf::Color::Green, PLAYER_VISUAL_SCALE);
     }
 
     // Турели
-    for (const auto& turret : game.getTurrets()) {
+    for (const auto &turret: game.getTurrets()) {
         if (!turret->isAlive()) continue;
-        drawEntityRect(_window, *turret, sf::Color(160, 50, 200));
+        drawEntity(_window, *turret, _turretTex, sf::Color::White, sf::Color(160, 50, 200), TURRET_VISUAL_SCALE);
     }
 
     // Мобы
-    for (const auto& mob : game.getMobs()) {
+    for (const auto &mob: game.getMobs()) {
         if (!mob->isAlive()) continue;
-        sf::Color color = tintByHp(mobBaseColor(mob->getType()), mob->getHpRatio());
-        drawEntityRect(_window, *mob, color);
+
+        const sf::Texture *tex = &_mobBasicTex;
+        sf::Color fallback = mobBaseColor(MobType::Basic);
+
+        if (mob->getType() == MobType::Fast) {
+            tex = &_mobFastTex;
+            fallback = mobBaseColor(MobType::Fast);
+        } else if (mob->getType() == MobType::Tank) {
+            tex = &_mobTankTex;
+            fallback = mobBaseColor(MobType::Tank);
+        }
+
+        sf::Color tint = damageTint(mob->getHpRatio());
+        drawEntity(_window, *mob, *tex, tint, fallback, MOB_VISUAL_SCALE);
     }
 
     // Снаряды
-    for (const auto& proj : game.getProjectiles()) {
+    for (const auto &proj: game.getProjectiles()) {
         if (!proj->isAlive()) continue;
-        drawEntityRect(_window, *proj, sf::Color::Yellow);
+        drawEntity(_window, *proj, _projectileTex, sf::Color::White, sf::Color::Yellow, PROJECTILE_VISUAL_SCALE);
     }
 
     _window.setView(_window.getDefaultView());
 
-    if (base != nullptr) {
-        float ratio = base->getHpRatio();
+    drawHpBar(BASE_BAR_POS, BASE_TEXT_POS,
+               base->getHpRatio(), base->getHp(), base->getMaxHp(),
+               BASE_LABEL, BASE_HP_FILL_COLOR);
 
-        sf::RectangleShape hpBackground({200, 20});
-        hpBackground.setPosition({10, 10});
-        hpBackground.setFillColor(sf::Color(107, 107, 107));
-        _window.draw(hpBackground);
+    drawHpBar(PLAYER_BAR_POS, PLAYER_TEXT_POS,
+              player->getHpRatio(), player->getHp(), player->getMaxHp(),
+              PLAYER_LABEL, PLAYER_HP_FILL_COLOR);
 
-        sf::RectangleShape hpFilledLine({200 * ratio, 20});
-        hpFilledLine.setPosition({10, 10});
-        hpFilledLine.setFillColor(sf::Color(248, 0, 0));
-        _window.draw(hpFilledLine);
+    drawText("Kills: " + std::to_string(game.getKillCount()),
+             KILLS_TEXT_POS.x, KILLS_TEXT_POS.y, HUD_FONT_SIZE);
 
-        std::string baseTaxe = "Base: " + std::to_string(base->getHp()) + "/" + std::to_string(base->getMaxHp());
-        drawText(baseTaxe, 220, 10, 16);
-    }
+    drawText("[1] Repair (" + std::to_string(game.getRepairCost()) + " kills)",
+             REPAIR_TEXT_POS.x, REPAIR_TEXT_POS.y, HUD_FONT_SIZE);
 
-    if (player != nullptr) {
-        float ratio = player->getHpRatio();
+    drawText("[2] Turret (" + std::to_string(game.getTurretCost()) + " kills) "
+             + std::to_string(game.getTurretCount()) + "/" + std::to_string(game.getMaxTurrets()),
+             TURRET_TEXT_POS.x, TURRET_TEXT_POS.y, HUD_FONT_SIZE);
 
-        sf::RectangleShape bg({200, 20});
-        bg.setPosition({10, 40});
-        bg.setFillColor(sf::Color(107, 107, 107));
-        _window.draw(bg);
-
-        sf::RectangleShape fill({200 * ratio, 20});
-        fill.setPosition({10, 40});
-        fill.setFillColor(sf::Color(0, 200, 0));
-        _window.draw(fill);
-
-        std::string playerText = "Player: " + std::to_string(player->getHp())
-                                 + "/" + std::to_string(player->getMaxHp());
-        drawText(playerText, 220, 40, 16);
-    }
-
-    std::string killsText = "Kills: " + std::to_string(game.getKillCount());
-    drawText(killsText, 10, 70, 16);
-
-    std::string repairText = "[1] Repair (" + std::to_string(game.getRepairCost()) + " kills)";
-    drawText(repairText, 10, 100, 16);
-
-    std::string turretText = "[2] Turret (" + std::to_string(game.getTurretCost()) + " kills) "
-                             + std::to_string(game.getTurretCount()) + "/" + std::to_string(game.getMaxTurrets());
-    drawText(turretText, 10, 125, 16);
-
-    std::string waveText = "Wave: " + std::to_string(game.getCurrentWave());
-    drawText(waveText, 10, 150, 16);
+    drawText("Wave: " + std::to_string(game.getCurrentWave()),
+             WAVE_TEXT_POS.x, WAVE_TEXT_POS.y, HUD_FONT_SIZE);
 
     _window.display();
 }

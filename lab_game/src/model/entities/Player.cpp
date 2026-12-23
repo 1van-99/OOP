@@ -48,6 +48,7 @@ void Player::respawn(float spawnX, float spawnY) {
 }
 
 void Player::update(float deltaTime) {
+    if (!isAlive()) return;
     if (_moveX != 0.0f || _moveY != 0.0f) {
         _facingX = _moveX;
         _facingY = _moveY;

@@ -54,7 +54,7 @@ public:
 
     int getCurrentWave() const;
 
-    Player *getPlayerForInput() const;
+    void setPlayerMovement(float dx, float dy);
 
     void playerMeleeAttack();
 
